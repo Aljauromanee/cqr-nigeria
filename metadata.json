@@ -1,0 +1,6 @@
+{
+  "name": "Centre for Qur'anic Reciters, Nigeria (CQRN)",
+  "description": "Official institutional website, candidate registration system, news and publication platform, and administrative content management dashboard for the Centre for Qur'anic Reciters, Nigeria (CQRN).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,778 @@
+Below is a comprehensive, ready-to-use development prompt for the Centre for Qur’anic Reciters, Nigeria (CQRN) website. It follows the Effective Prompt Formula: Role, Audience, Goal, Style & Output, and Features.
+The prompt is structured around a professional, multi-page institutional website, with a functional candidate registration system, blog management, media management, and a secure administrative dashboard.
+CQRN – Complete Website Development Prompt
+CENTRE FOR QUR’ANIC RECITERS, NIGERIA
+CQRN | Official Institutional Website
+(Next.js Frontend) (Node.js Backend) (MVP Development) (Blue & White UI)
+1. ROLE
+Act as a senior full-stack software engineer, professional UI/UX designer, software architect, database engineer, and web security specialist with extensive experience building international-standard websites for educational institutions, religious organizations, NGOs, and nonprofit organizations.
+You are responsible for planning, designing, developing, testing, and deploying a complete, professional, scalable, secure, and fully responsive website for the Centre for Qur’anic Reciters, Nigeria (CQRN).
+Use modern development standards, reusable components, clean code architecture, and a user-friendly content management system.
+2. AUDIENCE
+The website should serve the following audiences:
+1.	Qur’anic memorizers and reciters across Nigeria.
+2.	Qur’anic schools and Tsangaya institutions.
+3.	Islamic scholars and religious leaders.
+4.	Parents and guardians.
+5.	Government institutions and development agencies.
+6.	Humanitarian and development organizations.
+7.	CQRN members and state representatives.
+8.	Researchers and educational stakeholders.
+9.	General visitors interested in Qur’anic education and community development.
+The interface must be easy to understand and navigate, regardless of visitors' technical experience.
+3. GOAL
+Develop a professional institutional website that establishes CQRN's online presence and provides the following core capabilities:
+•	Present the Centre's identity, history, vision, mission, and objectives.
+•	Communicate its services and institutional activities.
+•	Provide information about national and state branch offices.
+•	Enable prospective candidates to register online.
+•	Publish programs, announcements, events, and institutional updates.
+•	Allow visitors to read blog articles and submit comments.
+•	Provide an administrative dashboard for managing website content.
+•	Allow the administrator to upload, edit, publish, unpublish, and delete images and videos.
+•	Make website content manageable without editing source code.
+Important: This is an MVP (Minimum Viable Product). Prioritize the essential features, functionality, security, and performance required for the first production release.
+4. STYLE & OUTPUT
+A. Design direction
+Create a clean, sophisticated, modern, and internationally recognizable institutional website.
+B. Brand identity and colours
+Use blue as the primary brand colour.
+Element	Colour
+Primary blue	#0756A5
+Deep navy	#07346B
+Secondary blue	#1684D8
+Light blue	#EAF4FF
+White	#FFFFFF
+Main text	#202B3C
+Muted text	#687586
+Background	#F7FAFD
+Use the colours consistently throughout the website.
+C. Typography
+Use modern, readable fonts such as:
+•	Inter
+•	Poppins
+•	Open Sans
+Use clear typography hierarchy for headings, paragraphs, buttons, labels, and navigation.
+D. Layout requirements
+•	Fully responsive on desktop, laptop, tablet, and mobile.
+•	Professional navigation bar.
+•	Consistent page layouts.
+•	Proper spacing and alignment.
+•	Accessible colour contrast.
+•	Smooth, subtle animations.
+•	Professional buttons and forms.
+•	Clear loading and error states.
+•	Responsive footer.
+•	SEO-friendly page structures.
+E. Image policy
+NO RANDOM IMAGES.
+Do not use random stock images, automatically generated pictures, unrelated Islamic images, or arbitrary online images.
+Instead:
+1.	Use the official CQRN logo supplied by the organization.
+2.	Use authentic CQRN photographs and videos uploaded by the administrator.
+3.	Use genuine event photographs, institutional activities, educational programs, and approved organizational media.
+4.	If no authentic image exists, use a clean branded placeholder with the CQRN colours.
+5.	Never display an unrelated image to fill an empty section.
+6.	All media displayed publicly must be approved and published through the administrator dashboard.
+________________________________________
+5. FEATURES AND WEBSITE STRUCTURE
+The website must have six separate public pages.
+Every navigation button must link to its own dedicated route. Do not build the entire website as one long scrolling page.
+5.1 HOME PAGE
+Route: /
+Design the homepage as the main introduction to the Centre.
+Required sections:
+1. Header and Navigation
+•	CQRN official logo.
+•	Organization name.
+•	HOME
+•	ABOUT US
+•	SERVICES
+•	OFFICES
+•	BLOGS
+•	CONTACT
+•	Admin dashboard icon.
+The navigation should be consistent across all public pages.
+2. Hero Section
+Create a professional hero section containing:
+•	A strong institutional headline.
+•	A short introduction to CQRN.
+•	A primary button: REGISTER NOW.
+•	A secondary button: LEARN MORE.
+•	An administrator-controlled hero image or video.
+Suggested headline:
+"Preserving Qur’anic Values, Advancing Education, and Building a Sustainable Future."
+3. About Introduction
+Introduce the Centre using a short summary of its establishment, objectives, and commitment to Qur’anic education.
+Add a READ MORE button linking to /about.
+4. Vision and Mission
+Display the Centre's vision and mission in two professional content cards.
+5. Our Services
+Show three service categories:
+•	Agriculture.
+•	Trade and Enterprise Development.
+•	Humanitarian Initiatives.
+Each card should contain an appropriate icon, description, and link to /services.
+6. Latest News and Updates
+Display the latest three published blog posts.
+Each post should include:
+•	Authentic uploaded featured image.
+•	Article title.
+•	Publication date.
+•	Short description.
+•	Read More link.
+7. Programs and Events
+Display upcoming programs and recently completed activities.
+8. Our Partners
+Display approved partner names and uploaded logos where available.
+9. Call to Action
+Suggested heading:
+"Be Part of Our Mission to Advance Qur’anic Education."
+Buttons:
+•	Register as a Candidate.
+•	Contact the Centre.
+10. Footer
+Include:
+•	Official logo.
+•	Short organizational description.
+•	Quick navigation.
+•	Contact information.
+•	Social media links.
+•	Copyright information.
+•	Privacy Policy.
+•	Terms and Conditions.
+5.2 ABOUT US PAGE
+Route: /about
+Use the following official organizational content.
+About the Centre
+Founded in August 2008 by Khalifa Sheikh Ishaq Rabiu, the Centre for Qur’anic Reciters, Nigeria (CQRN) was established with the vision of bringing together memorizers of the Holy Qur’an and Qur’anic organizations under one unified platform, working towards a common purpose and shared objectives.
+The Centre was established to promote unity, cooperation, and the advancement of Qur’anic education and memorization in Nigeria. It seeks to provide a common voice for Qur’anic reciters and organizations while strengthening the role of Qur’anic institutions in contemporary society.
+Through its activities and initiatives, the Centre aims to modernize and promote the Tsangaya system of Qur’anic education, addressing outdated practices and challenges associated with the system, particularly the culture of street begging. It is committed to reforming and strengthening the system through structured learning, improved welfare, institutional collaboration, and sustainable development.
+The Centre continues to pursue its vision of preserving the values of Qur’anic education while adapting its practices to meet the needs and realities of modern society.
+Vision
+To become a leading institution in promoting, preserving, and advancing Qur’anic education and memorization through unity, innovation, and sustainable reforms that respond to the needs of modern society.
+Mission
+To unite Qur’anic memorizers through Qur’anic sciences and organizations under one platform, promote Qur’anic education and memorization, and reform and strengthen the Tsangaya system through modern educational practices, institutional collaboration, improved welfare, and sustainable development.
+Additional About Us sections
+Include:
+•	History and establishment.
+•	Founder and institutional background.
+•	Organizational objectives.
+•	Core values.
+•	Leadership and organizational structure (administrator-managed).
+•	Institutional photographs and videos.
+Use a professional two-column layout where appropriate.
+5.3 SERVICES PAGE
+Route: /services
+Present the Centre's three major service areas.
+1. Agriculture
+Promoting agricultural initiatives, self-reliance, and sustainable livelihood opportunities within Qur’anic learning communities.
+________________________________________
+2. Trade and Enterprise Development
+Encouraging trade, entrepreneurship, skills development, and economic empowerment.
+________________________________________
+3. Humanitarian Initiatives
+Providing humanitarian support, welfare interventions, and assistance to vulnerable individuals and underserved communities, particularly within the Tsangaya system.
+Each service should have:
+•	Service title.
+•	Detailed description.
+•	Relevant icon.
+•	Administrator-managed image.
+•	Related programs and activities.
+•	Contact or inquiry button.
+Do not invent additional CQRN services.
+5.4 OFFICES PAGE
+Route: /offices
+Official content
+The Centre for Qur’anic Reciters, Nigeria (CQRN), operates through its branches, and national and state-level structures, promoting its mission and objectives across different communities.
+These branches serve as operational platforms for coordinating activities, strengthening membership, and advancing Qur’anic education and development initiatives.
+Page sections
+1.	National Headquarters.
+2.	State Branch Offices.
+3.	Branch Representatives.
+4.	Contact Information.
+5.	Office Locations.
+6.	Branch Activities.
+Administrative functionality:
+The administrator should be able to:
+•	Add new branch offices.
+•	Edit branch information.
+•	Upload branch photographs.
+•	Add office addresses.
+•	Add contact phone numbers and emails.
+•	Publish or unpublish branches.
+•	Delete outdated branch records.
+Only display actual verified office information entered by the administrator. Do not invent addresses or branch representatives.
+5.5 BLOGS PAGE
+Route: /blogs
+This page should function as CQRN's institutional news, announcements, and publications platform.
+Blog categories
+•	News and Updates.
+•	Programs.
+•	Events.
+•	Announcements.
+•	Qur’anic Education.
+•	Community Development.
+•	Agriculture.
+•	Humanitarian Activities.
+Blog functionality
+Each blog article should have:
+•	Article title.
+•	Featured image.
+•	Article content.
+•	Author name.
+•	Publication date.
+•	Category.
+•	Comments section.
+•	Social sharing links.
+•	Related articles.
+User comments
+Visitors should be able to:
+•	Submit comments.
+•	Enter their names.
+•	Enter their email addresses.
+•	Read approved comments.
+•	Reply to comments if enabled.
+Comment moderation:
+Comments must not automatically appear publicly.
+The administrator should be able to:
+•	Approve comments.
+•	Reject comments.
+•	Delete comments.
+•	Mark inappropriate comments.
+•	Manage pending comments.
+Implement basic spam protection and input validation.
+Blog administration
+The administrator must be able to:
+•	Create blog posts.
+•	Edit existing articles.
+•	Upload featured images.
+•	Publish articles.
+•	Save drafts.
+•	Unpublish articles.
+•	Delete articles.
+•	Manage categories.
+•	Manage comments.
+5.6 CONTACT PAGE
+Route: /contact
+Create a professional contact page with the following sections:
+Contact information
+Display administrator-managed:
+•	Official office address.
+•	Phone number.
+•	Email address.
+•	Office working hours.
+•	Social media accounts.
+Contact form
+Required fields:
+1.	Full Name.
+2.	Email Address.
+3.	Phone Number.
+4.	Subject.
+5.	Message.
+Include a SEND MESSAGE button.
+Additional features
+•	WhatsApp contact link.
+•	Click-to-call phone number.
+•	Email contact link.
+•	Google Maps location, only after the official address has been provided.
+•	Success and error notifications.
+All submitted messages should be saved in the database and accessible through the administrator dashboard.
+________________________________________
+6. CANDIDATE REGISTRATION SYSTEM
+(Essential MVP feature)
+Registration route: /register
+Create a dedicated candidate registration page accessible through the homepage's REGISTER NOW button.
+Registration form
+Collect the following information:
+Personal information
+•	Full Name.
+•	Gender.
+•	Date of Birth.
+•	Nationality.
+•	State of Origin.
+•	Local Government Area.
+•	Residential Address.
+Contact information
+•	Phone Number.
+•	Email Address.
+•	Parent/Guardian Name (where applicable).
+•	Parent/Guardian Phone Number (where applicable).
+Qur’anic information
+•	Name of Qur’anic School or Institution.
+•	State of Institution.
+•	Teacher's Name.
+•	Qur’an Memorization Status.
+•	Years of Qur’anic Learning.
+•	Additional Information.
+Supporting documents
+•	Passport Photograph.
+•	Supporting documents, if required.
+Registration functionality
+•	Validate all required fields.
+•	Validate email and phone formats.
+•	Allow approved file formats only.
+•	Display submission confirmation.
+•	Generate a unique registration reference number.
+•	Store submitted records in the database.
+•	Prevent duplicate registrations where appropriate.
+•	Allow administrators to view and manage candidates.
+Administrator registration management
+The administrator should be able to:
+•	View all registered candidates.
+•	Search by candidate name.
+•	Filter by state.
+•	View individual registration details.
+•	Download registration information.
+•	Approve or reject applications.
+•	Update application status.
+•	Delete records when appropriate.
+Use statuses such as:
+•	Pending.
+•	Approved.
+•	Rejected.
+Do not implement online payment as part of this MVP unless requested separately.
+________________________________________
+7. ADMINISTRATOR DASHBOARD
+(Core management system)
+Dashboard route: /admin
+Create a professional, secure, and responsive administrative dashboard.
+The dashboard must be accessible through a small administrator icon in the website's main navigation bar.
+A. Admin navigation icon
+In the public website navigation bar, display a small icon-only button using a suitable dashboard or shield icon.
+Suggested icon: LayoutDashboard.
+When clicked, redirect the user to:
+/admin/login
+Do not display a prominent ADMIN text button in the public navigation.
+B. Admin login
+Create a login page with:
+•	CQRN logo.
+•	Administrator login heading.
+•	Username or email.
+•	Password.
+•	Show/hide password.
+•	Login button.
+•	Invalid login notification.
+Initial development credential:
+INITIAL ADMIN PASSWORD — DEVELOPMENT ONLY
+admin123 [Copy]
+Security requirements:
+•	Do not hardcode the password in frontend JavaScript.
+•	Store credentials securely on the backend.
+•	Hash passwords using bcrypt or Argon2.
+•	Use secure session cookies or appropriately implemented authentication tokens.
+•	Protect all admin API routes.
+•	Implement logout.
+•	Implement login rate limiting.
+•	Require the administrator to change the initial password before production use.
+•	Never expose admin credentials in public source code.
+The supplied password is an initial development credential, not a recommended permanent production password.
+C. Dashboard overview
+Display summary cards:
+•	Total Registered Candidates.
+•	Pending Registrations.
+•	Approved Candidates.
+•	Total Blog Posts.
+•	Published Articles.
+•	Pending Comments.
+•	Total Media Files.
+•	Total Contact Messages.
+Include recent activity and a quick-action section.
+D. Candidate Management
+Create a dedicated candidate management module.
+Features:
+•	View candidates.
+•	Search candidates.
+•	Filter applications.
+•	View candidate profiles.
+•	Update application status.
+•	Download records.
+•	Delete records.
+E. Blog Management
+Create a dedicated blog management module.
+Features:
+•	Add new posts.
+•	Edit posts.
+•	Delete posts.
+•	Upload featured images.
+•	Add categories.
+•	Save drafts.
+•	Publish and unpublish articles.
+•	Manage comments.
+F. Media Management
+(Images and Videos)
+Create a dedicated Media Library.
+The administrator should be able to:
+1.	Upload images.
+2.	Upload videos.
+3.	Preview media.
+4.	Edit media titles.
+5.	Add descriptions and alternative text.
+6.	Delete media.
+7.	Select media for homepage sections.
+8.	Select featured images for blogs.
+9.	Manage gallery content.
+10.	Publish and unpublish media.
+Supported image formats:
+•	JPG/JPEG.
+•	PNG.
+•	WebP.
+Supported video formats:
+•	MP4.
+•	WebM.
+Implement file-size restrictions, MIME-type validation, secure file storage, and upload progress indicators.
+Use Cloudinary or another suitable media storage service for production.
+G. Page Content Management
+Allow the administrator to manage editable content without modifying source code.
+Include:
+•	Homepage hero content.
+•	Homepage introduction.
+•	Vision and mission.
+•	About Us content.
+•	Services descriptions.
+•	Offices and branches.
+•	Contact information.
+•	Footer information.
+•	Partner information.
+H. Contact Message Management
+Allow the administrator to:
+•	View messages.
+•	Read full message details.
+•	Mark messages as read or unread.
+•	Delete messages.
+•	Search submitted messages.
+I. Partner Management
+Create a section for managing CQRN partners.
+Official partner categories:
+1.	Government institutions.
+2.	Qur’anic organizations.
+3.	Religious institutions.
+4.	Development agencies.
+5.	Private-sector organizations.
+6.	Humanitarian partners.
+The administrator should be able to add verified partner names, logos, descriptions, and website links.
+J. Admin dashboard layout
+Use:
+•	Left sidebar navigation.
+•	Top header.
+•	Dashboard content area.
+•	Profile menu.
+•	Notification icon.
+•	Logout button.
+Suggested sidebar:
+CQRN ADMIN
+
+Dashboard
+Candidates
+Blog Management
+Comments
+Media Library
+Page Management
+Offices & Branches
+Partners
+Contact Messages
+Settings
+Logout
+________________________________________
+8. PARTNERS SECTION
+Create a dedicated partner section on the homepage and a more detailed section on the About Us page.
+Use the following official partner content:
+The Centre collaborates with:
+1.	Government institutions.
+2.	Qur’anic organizations.
+3.	Religious institutions.
+4.	Development agencies.
+5.	Private-sector organizations.
+6.	Humanitarian partners.
+These collaborations promote Qur’anic education, community development, and sustainable social impact.
+Important: Do not invent partner names, logos, or claim partnerships that have not been officially confirmed.
+Allow the administrator to upload verified partner logos and information.
+9. TECHNOLOGY STACK
+Use the following modern technology stack.
+Frontend
+Next.js (React.js)
+App Router, server components, routing and SEO.
+Tailwind CSS
+Responsive styling and consistent design.
+Lucide React
+Professional icons.
+________________________________________
+Backend
+Node.js + Express.js
+REST API, authentication and business logic.
+MongoDB
+Database for candidates, posts, comments, users and media metadata.
+Cloudinary
+Image and video storage and delivery.
+Additional packages
+Purpose	Package
+Form handling	React Hook Form
+Validation	Zod
+Authentication	bcrypt / JWT or secure sessions
+Icons	Lucide React
+Notifications	Sonner
+Date formatting	date-fns
+Image uploads	Cloudinary SDK
+API requests	Axios or Fetch
+Security	Helmet, rate limiting
+Deployment	Vercel + Render
+Use compatible, stable package versions.
+10. PROJECT FOLDER STRUCTURE
+Organize the project into two independent applications.
+CQRN-WEBSITE/
+│
+├── frontend/
+│   ├── app/
+│   │   ├── page.jsx
+│   │   ├── about/
+│   │   │   └── page.jsx
+│   │   ├── services/
+│   │   │   └── page.jsx
+│   │   ├── offices/
+│   │   │   └── page.jsx
+│   │   ├── blogs/
+│   │   │   ├── page.jsx
+│   │   │   └── [slug]/
+│   │   │       └── page.jsx
+│   │   ├── contact/
+│   │   │   └── page.jsx
+│   │   ├── register/
+│   │   │   └── page.jsx
+│   │   └── admin/
+│   │       ├── login/
+│   │       └── dashboard/
+│   │
+│   ├── components/
+│   │   ├── Navbar.jsx
+│   │   ├── Footer.jsx
+│   │   ├── Hero.jsx
+│   │   ├── BlogCard.jsx
+│   │   ├── ServiceCard.jsx
+│   │   └── AdminSidebar.jsx
+│   │
+│   ├── lib/
+│   │   └── api.js
+│   │
+│   ├── public/
+│   │   └── images/
+│   │
+│   └── package.json
+│
+├── backend/
+│   ├── config/
+│   ├── controllers/
+│   ├── models/
+│   ├── routes/
+│   ├── middleware/
+│   ├── services/
+│   ├── uploads/
+│   ├── utils/
+│   ├── server.js
+│   ├── .env
+│   └── package.json
+│
+└── README.md
+You may expand this structure where necessary while maintaining clear separation of responsibilities.
+11. DATABASE STRUCTURE
+Create appropriate MongoDB models and relationships for:
+Model	Purpose
+Admin	Administrator authentication
+Candidate	Candidate registration
+Blog	Blog articles
+Category	Blog categories
+Comment	Visitor comments
+Media	Uploaded images and videos
+Office	National and state branches
+Partner	Partner records
+Contact	Contact form messages
+SiteSettings	Editable website information
+Each model should have:
+•	Unique identifiers.
+•	Created and updated timestamps.
+•	Appropriate validation.
+•	Correct indexing where necessary.
+•	Secure data-handling practices.
+12. API ENDPOINTS
+Implement RESTful backend endpoints.
+Method	Endpoint	Function
+POST	/api/auth/login	Admin login
+POST	/api/auth/logout	Admin logout
+POST	/api/candidates	Register candidate
+GET	/api/candidates	View candidates
+PATCH	/api/candidates/:id	Update candidate
+DELETE	/api/candidates/:id	Delete candidate
+GET	/api/blogs	Get published blogs
+POST	/api/blogs	Create blog
+PATCH	/api/blogs/:id	Update blog
+DELETE	/api/blogs/:id	Delete blog
+POST	/api/comments	Submit comment
+PATCH	/api/comments/:id	Moderate comment
+POST	/api/media	Upload media
+GET	/api/media	Retrieve media
+DELETE	/api/media/:id	Delete media
+GET	/api/offices	Get offices
+POST	/api/offices	Create office
+POST	/api/contact	Submit contact message
+GET	/api/partners	Get partners
+All administrative endpoints must require authenticated administrator access. Public endpoints must only expose published and approved information.
+13. SEO AND PERFORMANCE
+Implement:
+•	Unique page titles.
+•	Meta descriptions.
+•	Open Graph metadata.
+•	Search-engine-friendly URLs.
+•	XML sitemap.
+•	Robots.txt.
+•	Optimized images.
+•	Lazy loading.
+•	Responsive images.
+•	Fast page loading.
+•	Semantic HTML.
+•	Accessibility standards.
+•	Proper error handling.
+Example page titles:
+•	Home | Centre for Qur’anic Reciters, Nigeria.
+•	About Us | CQRN.
+•	Services | CQRN.
+•	Offices | CQRN.
+•	Blogs | CQRN.
+•	Contact Us | CQRN.
+14. SECURITY REQUIREMENTS
+Security is essential because the platform handles candidate information and administrative content.
+Implement:
+1.	Secure admin authentication.
+2.	Password hashing.
+3.	Protected dashboard routes.
+4.	Backend authorization middleware.
+5.	Input validation.
+6.	File upload validation.
+7.	Rate limiting.
+8.	CORS configuration.
+9.	Environment variables.
+10.	Database access protection.
+11.	Secure session handling.
+12.	Spam protection.
+13.	Protection against common XSS and injection attacks.
+14.	Regular database backups.
+Never expose database credentials, API secrets, or admin passwords in frontend code or GitHub repositories.
+15. DEVELOPMENT AND DEPLOYMENT GUIDE
+Provide a complete, beginner-friendly development guide using Windows PowerShell and VS Code.
+Step 1: Install prerequisites
+•	Node.js 20 LTS or compatible supported version.
+•	npm.
+•	Git.
+•	Visual Studio Code.
+•	MongoDB Atlas account.
+Step 2: Create the project
+mkdir CQRN-WEBSITE
+cd CQRN-WEBSITE
+
+npx create-next-app@latest frontend
+mkdir backend
+cd backend
+
+npm init -y
+Step 3: Install backend packages
+npm install express mongoose cors dotenv
+npm install bcryptjs jsonwebtoken
+npm install helmet express-rate-limit
+npm install multer cloudinary
+npm install express-validator
+npm install cookie-parser
+Step 4: Install frontend packages
+cd ../frontend
+
+npm install lucide-react
+npm install axios
+npm install react-hook-form zod
+npm install @hookform/resolvers
+npm install sonner
+npm install date-fns
+Step 5: Configure environment variables
+Backend .env:
+PORT=5000
+NODE_ENV=development
+
+MONGODB_URI=your_mongodb_connection_string
+
+JWT_SECRET=your_secure_random_secret
+
+ADMIN_USERNAME=your_admin_username
+ADMIN_PASSWORD_HASH=your_hashed_password
+
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+
+FRONTEND_URL=http://localhost:3000
+Never commit .env to GitHub.
+Step 6: Start development servers
+Backend:
+cd backend
+npm run dev
+Frontend:
+cd frontend
+npm run dev
+Open:
+http://localhost:3000
+Admin login:
+http://localhost:3000/admin/login
+Step 7: Production deployment
+Recommended deployment architecture:
+•	Frontend: Vercel.
+•	Backend: Render or another Node.js hosting provider.
+•	Database: MongoDB Atlas.
+•	Media storage: Cloudinary.
+•	Domain: Official CQRN domain.
+Configure production environment variables, CORS, database access, and HTTPS before going live.
+________________________________________
+16. MVP ACCEPTANCE CRITERIA
+Before considering the project complete, verify the following:
+Project completion checklist (/ completed)
+17. FINAL INSTRUCTION TO THE AI DEVELOPER
+Build the entire CQRN website as a functional, production-oriented MVP, not merely a visual prototype.
+Follow these instructions strictly:
+1.	Develop all six public pages separately.
+2.	Build a functional candidate registration system.
+3.	Build a functional blog and comment management system.
+4.	Build a complete administrator dashboard.
+5.	Integrate secure image and video uploading.
+6.	Connect the frontend to the Node.js backend.
+7.	Connect all required modules to MongoDB.
+8.	Ensure all forms submit actual data.
+9.	Ensure all administrative actions work.
+10.	Do not use dummy buttons, non-functional links, or fake API integrations.
+11.	Do not invent institutional information, partner names, office addresses, or official photographs.
+12.	Use placeholders only where official information or media has not yet been supplied.
+13.	Use reusable components and maintainable code.
+14.	Provide complete source code for every file created.
+15.	Explain the purpose of each important file.
+16.	Provide exact installation and execution commands.
+17.	Test the entire application before declaring it complete.
+18.	Provide deployment instructions and production security configurations.
+Expected final deliverables:
+•	Complete Next.js frontend.
+•	Complete Node.js and Express backend.
+•	MongoDB database integration.
+•	Six functional public website pages.
+•	Candidate registration module.
+•	Blog and comments module.
+•	Secure administrator dashboard.
+•	Media management system.
+•	Responsive UI/UX.
+•	Complete setup documentation.
+•	Production deployment guide.
+The finished website should communicate the identity, credibility, institutional objectives, and professional standards of the Centre for Qur’anic Reciters, Nigeria.
+________________________________________
+Recommended implementation order
+To avoid building too many modules simultaneously, develop the project in these phases:
+Phase	Development focus
+1	Brand identity, layout, navigation and six public pages
+2	Backend, MongoDB and API integration
+3	Candidate registration
+4	Admin authentication and dashboard
+5	Blog, comments and media management
+6	Offices, partners and content management
+7	Security, testing and deployment
+My recommendation: Build the public website and administrator dashboard around one centralized content-management system. This ensures that when the administrator uploads a new photograph, publishes an article, updates a service, or adds an office, the changes appear on the appropriate public page automatically without requiring a developer to edit the code.
+This architecture will give CQRN a manageable foundation that can later accommodate membership management, Qur’anic competitions, event registration, donations, and other institutional services without rebuilding the entire platform.
