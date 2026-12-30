@@ -38,25 +38,28 @@ export function CqrnEmblem({ className = 'h-10 w-10' }: { className?: string }) 
   );
 }
 
+export const DEFAULT_CQRN_LOGO_URL = '/assets/aistudio/cqr-nigeria-Logol__1__94b3514f.png';
+
 export function CqrnLogo({
   logoUrl,
-  sizeClass = 'h-10 w-10',
-  alt = 'Centre for Qur’anic Reciters, Nigeria logo',
+  sizeClass = 'h-11 w-11',
+  alt = 'مَرْكَزُ حُفَّاظِ الْقُرْآنِ فِي نِيجِيرِيَا - Centre for Qur’anic Reciters, Nigeria logo',
 }: {
   logoUrl?: string;
   sizeClass?: string;
   alt?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const resolvedSrc = logoUrl || DEFAULT_CQRN_LOGO_URL;
 
-  if (logoUrl && !failed) {
+  if (resolvedSrc && !failed) {
     return (
       <img
-        src={logoUrl}
+        src={resolvedSrc}
         alt={alt}
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className={`${sizeClass} rounded-lg object-contain bg-white p-0.5 border border-[#0756A5]/15`}
+        className={`${sizeClass} cqrn-logo-frame rounded-lg object-contain bg-white p-0.5 border border-[#0066FF]/15`}
       />
     );
   }

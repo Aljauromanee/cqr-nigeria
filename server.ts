@@ -12,20 +12,26 @@ import { createServer as createViteServer } from 'vite';
 import {
   createAdminToken,
   extractBearerToken,
+  generateRecoveryCode,
   getEnvAdminConfig,
   hashPassword,
+  normalizeRecoveryCode,
   requireAdmin,
   safeEqualString,
   verifyAdminToken,
+  verifyEnvAdminPassword,
   verifyPassword,
 } from './server/auth.ts';
 import type { AuthedRequest } from './server/auth.ts';
-import { loadStore, updateStore, UPLOAD_DIR } from './server/store.ts';
+import { initializeStore, loadStore, updateStore, UPLOAD_DIR } from './server/store.ts';
+import { getSupabaseStatus } from './server/supabase.ts';
+import { generateAssistantReply } from './server/gemini.ts';
 import type {
   BlogComment,
   BlogPost,
   Candidate,
   DashboardStats,
+  DonationRecord,
   MediaItem,
   OfficeBranch,
   Partner,
@@ -37,11 +43,11 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-// Ensure valid http/https or relative /api/uploads/ URL
+// Ensure valid http/https or relative /api/uploads/ or /assets/aistudio/ URL
 function isSafeUrl(url: string, allowEmpty = true): boolean {
   const trimmed = url.trim();
   if (!trimmed) return allowEmpty;
-  if (trimmed.startsWith('/api/uploads/')) return true;
+  if (trimmed.startsWith('/api/uploads/') || trimmed.startsWith('/assets/aistudio/')) return true;
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';
@@ -100,14 +106,20 @@ function hasValidMagicBytes(buffer: Buffer, mimeType: string): boolean {
       buffer[3] === 0x47
     );
   }
+  if (mimeType === 'image/gif') {
+    const header = buffer.subarray(0, 6).toString('ascii');
+    return header === 'GIF87a' || header === 'GIF89a';
+  }
   if (mimeType === 'image/webp') {
     return (
       buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
       buffer.subarray(8, 12).toString('ascii') === 'WEBP'
     );
   }
-  if (mimeType === 'video/mp4') {
-    return buffer.subarray(4, 8).toString('ascii') === 'ftyp';
+  if (mimeType === 'video/mp4' || mimeType === 'video/x-m4v' || mimeType === 'video/quicktime') {
+    // ISO Base Media / QuickTime boxes commonly start with 'ftyp', 'moov', 'mdat', or 'wide'
+    const box = buffer.subarray(4, 8).toString('ascii');
+    return box === 'ftyp' || box === 'moov' || box === 'mdat' || box === 'wide' || box === 'free';
   }
   if (mimeType === 'video/webm') {
     return buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3;
@@ -122,14 +134,37 @@ const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
   'image/webp': '.webp',
+  'image/gif': '.gif',
   'video/mp4': '.mp4',
   'video/webm': '.webm',
+  'video/quicktime': '.mov',
+  'video/x-m4v': '.m4v',
   'application/pdf': '.pdf',
 };
 
+const EXT_TO_MIME: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.m4v': 'video/x-m4v',
+  '.pdf': 'application/pdf',
+};
+
+function resolveUploadMime(file: Express.Multer.File): string {
+  const reported = (file.mimetype || '').toLowerCase().trim();
+  if (MIME_TO_EXT[reported]) return reported;
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  return EXT_TO_MIME[ext] || reported;
+}
+
 const mediaUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB max (further restricted to 5 MB for images)
+  limits: { fileSize: 50 * 1024 * 1024 }, // 50 MB max (further restricted to 10 MB for images)
 });
 
 const candidateUpload = multer({
@@ -243,8 +278,11 @@ app.get('/api/uploads/:filename', (req: Request, res: Response) => {
     '.jpg': 'image/jpeg',
     '.png': 'image/png',
     '.webp': 'image/webp',
+    '.gif': 'image/gif',
     '.mp4': 'video/mp4',
     '.webm': 'video/webm',
+    '.mov': 'video/quicktime',
+    '.m4v': 'video/x-m4v',
     '.pdf': 'application/pdf',
   };
   const contentType = safeContentTypes[ext];
@@ -253,6 +291,7 @@ app.get('/api/uploads/:filename', (req: Request, res: Response) => {
     return;
   }
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Accept-Ranges', 'bytes');
   res.setHeader('Content-Type', contentType);
   if (ext === '.pdf') {
     res.setHeader('Content-Disposition', `inline; filename="${rawName}"`);
@@ -278,11 +317,27 @@ app.get('/robots.txt', (req: Request, res: Response) => {
 app.get('/sitemap.xml', (req: Request, res: Response) => {
   const baseUrl = (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
   const store = loadStore();
-  const staticPaths = ['/', '/about', '/services', '/offices', '/blogs', '/contact', '/register', '/privacy', '/terms'];
+  const staticPaths = [
+    '/',
+    '/about',
+    '/board-of-trustees',
+    '/faqs',
+    '/services',
+    '/offices',
+    '/blogs',
+    '/donate',
+    '/contact',
+    '/register',
+    '/privacy',
+    '/terms',
+  ];
+  const trusteePaths = (store.settings.trustees || [])
+    .filter((t) => t.published && t.slug)
+    .map((t) => `/board-of-trustees/${t.slug}`);
   const blogPaths = store.blogs
     .filter((blog) => blog.status === 'Published')
     .map((blog) => `/blogs/${blog.slug}`);
-  const urls = [...staticPaths, ...blogPaths]
+  const urls = [...staticPaths, ...trusteePaths, ...blogPaths]
     .map((p) => `  <url><loc>${escapeXml(baseUrl + p)}</loc></url>`)
     .join('\n');
   res
@@ -292,7 +347,15 @@ app.get('/sitemap.xml', (req: Request, res: Response) => {
 
 // Health endpoint (non-sensitive)
 app.get('/api/health', (_req: Request, res: Response) => {
-  res.json({ ok: true });
+  const supabase = getSupabaseStatus();
+  res.json({
+    ok: true,
+    database: {
+      mode: supabase.connected ? 'supabase' : 'local',
+      configured: supabase.configured,
+      connected: supabase.connected,
+    },
+  });
 });
 
 // ---------- AUTHENTICATION ----------
@@ -306,6 +369,7 @@ app.get('/api/auth/status', (req: Request, res: Response) => {
   res.json({
     setupRequired,
     envManaged: envAdmin.configured,
+    hasRecoveryCode: Boolean(store.adminCredential?.recoveryCodeHash),
     authenticated: Boolean(payload),
     username: payload?.sub ?? null,
   });
@@ -339,10 +403,13 @@ app.post('/api/auth/setup', authLimiter, (req: Request, res: Response) => {
     return;
   }
   const passwordHash = hashPassword(parsed.data.password);
+  const recoveryCode = generateRecoveryCode();
+  const recoveryCodeHash = hashPassword(normalizeRecoveryCode(recoveryCode));
   updateStore((draft) => {
     draft.adminCredential = {
       username: parsed.data.username,
       passwordHash,
+      recoveryCodeHash,
       updatedAt: new Date().toISOString(),
     };
   });
@@ -350,6 +417,7 @@ app.post('/api/auth/setup', authLimiter, (req: Request, res: Response) => {
   res.status(201).json({
     token,
     username: parsed.data.username,
+    recoveryCode,
     source: 'store',
   });
 });
@@ -371,9 +439,9 @@ app.post('/api/auth/login', authLimiter, (req: Request, res: Response) => {
   // Configured environment credential always takes precedence over claimed local credential
   if (envAdmin.configured) {
     const userMatch = safeEqualString(parsed.data.username.toLowerCase(), envAdmin.username.toLowerCase());
-    const passMatch = verifyPassword(parsed.data.password, envAdmin.passwordHash);
+    const passMatch = verifyEnvAdminPassword(parsed.data.password);
     if (!userMatch || !passMatch) {
-      res.status(401).json({ error: 'Invalid username or password.' });
+      res.status(401).json({ error: 'Invalid username/email or password.' });
       return;
     }
     const token = createAdminToken(envAdmin.username, 'env');
@@ -395,12 +463,78 @@ app.post('/api/auth/login', authLimiter, (req: Request, res: Response) => {
   );
   const passMatch = verifyPassword(parsed.data.password, store.adminCredential.passwordHash);
   if (!userMatch || !passMatch) {
-    res.status(401).json({ error: 'Invalid username or password.' });
+    res.status(401).json({ error: 'Invalid username/email or password.' });
     return;
   }
 
   const token = createAdminToken(store.adminCredential.username, 'store');
   res.json({ token, username: store.adminCredential.username, source: 'store' });
+});
+
+const resetPasswordSchema = z.object({
+  username: z.string().trim().min(1, 'Enter your username or email.').max(100),
+  recoveryCode: z.string().trim().min(8, 'Enter your 12-character recovery code.').max(32),
+  newPassword: z.string().min(8, 'New password must be at least 8 characters.').max(128),
+});
+
+app.post('/api/auth/reset-password', authLimiter, (req: Request, res: Response) => {
+  const envAdmin = getEnvAdminConfig();
+  if (envAdmin.configured) {
+    res.status(400).json({
+      error:
+        'Administrator credentials are managed in Settings → Secrets (ADMIN_PASSWORD_HASH or ADMIN_PASSWORD). Update that secret and restart to reset your password.',
+    });
+    return;
+  }
+  const parsed = resetPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid password reset request.' });
+    return;
+  }
+  const store = loadStore();
+  if (!store.adminCredential || !store.adminCredential.recoveryCodeHash) {
+    res.status(400).json({
+      error:
+        'No recovery code is configured on this account yet. Set ADMIN_PASSWORD_HASH or ADMIN_PASSWORD in Settings → Secrets to regain access safely.',
+    });
+    return;
+  }
+  const userMatch = safeEqualString(
+    parsed.data.username.toLowerCase(),
+    store.adminCredential.username.toLowerCase(),
+  );
+  const codeMatch = verifyPassword(
+    normalizeRecoveryCode(parsed.data.recoveryCode),
+    store.adminCredential.recoveryCodeHash,
+  );
+  if (!userMatch || !codeMatch) {
+    res.status(401).json({ error: 'Invalid username or recovery code.' });
+    return;
+  }
+
+  const nextPasswordHash = hashPassword(parsed.data.newPassword);
+  const nextRecoveryCode = generateRecoveryCode();
+  const nextRecoveryCodeHash = hashPassword(normalizeRecoveryCode(nextRecoveryCode));
+  const accountUsername = store.adminCredential.username;
+
+  updateStore((draft) => {
+    if (!draft.adminCredential) return;
+    draft.adminCredential = {
+      ...draft.adminCredential,
+      passwordHash: nextPasswordHash,
+      recoveryCodeHash: nextRecoveryCodeHash,
+      updatedAt: new Date().toISOString(),
+    };
+  });
+
+  const token = createAdminToken(accountUsername, 'store');
+  res.json({
+    ok: true,
+    token,
+    username: accountUsername,
+    recoveryCode: nextRecoveryCode,
+    message: 'Your administrator password has been reset. Save your new recovery code safely.',
+  });
 });
 
 app.post('/api/auth/logout', (_req: Request, res: Response) => {
@@ -418,7 +552,7 @@ app.patch('/api/auth/password', requireAdmin, authLimiter, (req: AuthedRequest, 
   if (envAdmin.configured) {
     res.status(400).json({
       error:
-        'Administrator credentials are managed via environment secrets (ADMIN_PASSWORD_HASH). Update the secret in your hosting platform to change it.',
+        'Administrator credentials are managed via environment secrets (ADMIN_PASSWORD_HASH or ADMIN_PASSWORD). Update the secret in Settings → Secrets to change it.',
     });
     return;
   }
@@ -436,6 +570,7 @@ app.patch('/api/auth/password', requireAdmin, authLimiter, (req: AuthedRequest, 
   const newHash = hashPassword(parsed.data.newPassword);
   updateStore((draft) => {
     draft.adminCredential = {
+      ...draft.adminCredential,
       username: updatedUsername,
       passwordHash: newHash,
       updatedAt: new Date().toISOString(),
@@ -443,6 +578,41 @@ app.patch('/api/auth/password', requireAdmin, authLimiter, (req: AuthedRequest, 
   });
   const token = createAdminToken(updatedUsername, 'store');
   res.json({ ok: true, token, username: updatedUsername });
+});
+
+const regenerateRecoverySchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password to generate a recovery code.').max(128),
+});
+
+app.post('/api/auth/recovery-code', requireAdmin, authLimiter, (req: AuthedRequest, res: Response) => {
+  const envAdmin = getEnvAdminConfig();
+  if (envAdmin.configured) {
+    res.status(400).json({
+      error: 'Recovery codes apply only to local dashboard credentials. Manage environment passwords in Settings → Secrets.',
+    });
+    return;
+  }
+  const parsed = regenerateRecoverySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Current password is required.' });
+    return;
+  }
+  const store = loadStore();
+  if (!store.adminCredential || !verifyPassword(parsed.data.currentPassword, store.adminCredential.passwordHash)) {
+    res.status(401).json({ error: 'Current password is incorrect.' });
+    return;
+  }
+  const recoveryCode = generateRecoveryCode();
+  const recoveryCodeHash = hashPassword(normalizeRecoveryCode(recoveryCode));
+  updateStore((draft) => {
+    if (!draft.adminCredential) return;
+    draft.adminCredential = {
+      ...draft.adminCredential,
+      recoveryCodeHash,
+      updatedAt: new Date().toISOString(),
+    };
+  });
+  res.json({ ok: true, recoveryCode });
 });
 
 // ---------- PUBLIC SITE DATA ----------
@@ -461,6 +631,8 @@ app.get('/api/site', (_req: Request, res: Response) => {
     settings: {
       ...store.settings,
       leadership: store.settings.leadership.filter((l) => l.published).sort((a, b) => a.order - b.order),
+      trustees: (store.settings.trustees || []).filter((t) => t.published).sort((a, b) => a.order - b.order),
+      certificates: (store.settings.certificates || []).filter((c) => c.published),
       programs: store.settings.programs.filter((p) => p.published),
     },
     categories: store.categories,
@@ -958,29 +1130,30 @@ app.post('/api/media', requireAdmin, mediaUpload.single('file'), (req: Request, 
     res.status(400).json({ error: 'Please select an image or video file to upload.' });
     return;
   }
-  const allowedImages = ['image/jpeg', 'image/png', 'image/webp'];
-  const allowedVideos = ['video/mp4', 'video/webm'];
-  const isImage = allowedImages.includes(file.mimetype);
-  const isVideo = allowedVideos.includes(file.mimetype);
+  const detectedMime = resolveUploadMime(file);
+  const allowedImages = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  const allowedVideos = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v'];
+  const isImage = allowedImages.includes(detectedMime);
+  const isVideo = allowedVideos.includes(detectedMime);
 
   if (!isImage && !isVideo) {
-    res.status(400).json({ error: 'Unsupported format. Allowed: JPG, PNG, WebP, MP4, WebM.' });
+    res.status(400).json({ error: 'Unsupported format. Allowed: JPG, PNG, WebP, GIF, MP4, WebM, MOV.' });
     return;
   }
-  if (isImage && file.size > 5 * 1024 * 1024) {
-    res.status(400).json({ error: 'Image files must be 5 MB or smaller.' });
+  if (isImage && file.size > 10 * 1024 * 1024) {
+    res.status(400).json({ error: 'Image files must be 10 MB or smaller.' });
     return;
   }
-  if (isVideo && file.size > 25 * 1024 * 1024) {
-    res.status(400).json({ error: 'Video files must be 25 MB or smaller.' });
+  if (isVideo && file.size > 50 * 1024 * 1024) {
+    res.status(400).json({ error: 'Video files must be 50 MB or smaller.' });
     return;
   }
-  if (!hasValidMagicBytes(file.buffer, file.mimetype)) {
+  if (!hasValidMagicBytes(file.buffer, detectedMime)) {
     res.status(400).json({ error: 'The uploaded file content does not match its declared type.' });
     return;
   }
 
-  const saved = persistUploadedBuffer(file.buffer, file.mimetype);
+  const saved = persistUploadedBuffer(file.buffer, detectedMime);
   const now = new Date().toISOString();
   const sectionValues = [
     'general',
@@ -1003,7 +1176,7 @@ app.post('/api/media', requireAdmin, mediaUpload.single('file'), (req: Request, 
     filename: saved.filename,
     url: saved.url,
     originalName: path.basename(file.originalname).slice(0, 120),
-    mimeType: file.mimetype,
+    mimeType: detectedMime,
     type: isImage ? 'image' : 'video',
     sizeBytes: file.size,
     title: typeof req.body.title === 'string' && req.body.title.trim()
@@ -1100,8 +1273,8 @@ app.get('/api/admin/offices', requireAdmin, (_req: Request, res: Response) => {
 
 const officeSchema = z.object({
   name: z.string().trim().min(2, 'Office name is required.').max(160),
-  officeType: z.enum(['National Headquarters', 'State Branch']),
-  state: z.string().trim().min(2, 'State is required.').max(60),
+  officeType: z.enum(['International', 'National', 'State']),
+  state: z.string().trim().min(2, 'Location is required.').max(120),
   address: z.string().trim().min(3, 'Official address is required.').max(300),
   representativeName: z.string().trim().max(120).optional().default(''),
   phoneNumber: z.string().trim().max(40).optional().default(''),
@@ -1283,6 +1456,381 @@ app.post('/api/contact', formSubmitLimiter, (req: Request, res: Response) => {
   res.status(201).json({ message: 'Thank you for contacting CQRN. Your message has been delivered.' });
 });
 
+// ---------- PAYSTACK ONLINE DONATIONS ----------
+
+const paymentLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many donation attempts. Please wait a few minutes and try again.' },
+});
+
+const ALLOWED_DONATION_CAUSES = [
+  'General Institutional Support',
+  'Tsangaya Education & Reform',
+  'Agriculture & Food Security',
+  'Trade & Enterprise Development',
+  'Humanitarian Initiatives',
+] as const;
+
+const MIN_AMOUNTS_BY_CURRENCY: Record<'NGN' | 'USD' | 'GBP', number> = {
+  NGN: 100,
+  USD: 1,
+  GBP: 1,
+};
+
+const MAX_AMOUNTS_BY_CURRENCY: Record<'NGN' | 'USD' | 'GBP', number> = {
+  NGN: 50000000,
+  USD: 100000,
+  GBP: 100000,
+};
+
+const paystackInitSchema = z.object({
+  fullName: z.string().trim().min(2, 'Please enter your full name.').max(120),
+  email: z.string().trim().email('Please enter a valid email address.').max(180),
+  phoneNumber: z.string().trim().max(40).optional().default(''),
+  cause: z.enum(ALLOWED_DONATION_CAUSES).default('General Institutional Support'),
+  frequency: z.enum(['one_time', 'monthly']).default('one_time'),
+  currency: z.enum(['NGN', 'USD', 'GBP']).default('NGN'),
+  amount: z.coerce.number().finite().positive('Please enter a valid donation amount.'),
+  dedication: z.string().trim().max(300).optional().default(''),
+});
+
+function isSafePaystackLink(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'paystack.com' ||
+      host === 'paystack.shop' ||
+      host.endsWith('.paystack.com') ||
+      host.endsWith('.paystack.shop')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function getTrustedCallbackOrigin(req: Request): string {
+  const envUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  if (envUrl) {
+    try {
+      const parsed = new URL(envUrl);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.origin;
+      }
+    } catch {
+      // fall through
+    }
+  }
+  const forwardedHost = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+  const proto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+  const safeProto = proto === 'http' ? 'http' : 'https';
+  if (forwardedHost && /^[a-z0-9.:-]+$/i.test(forwardedHost)) {
+    return `${safeProto}://${forwardedHost}`;
+  }
+  return 'http://localhost:3000';
+}
+
+app.post('/api/paystack/initialize', paymentLimiter, async (req: Request, res: Response) => {
+  const parsed = paystackInitSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid donation details.' });
+    return;
+  }
+
+  const { fullName, email, phoneNumber, cause, frequency, currency, amount, dedication } = parsed.data;
+  const minAmt = MIN_AMOUNTS_BY_CURRENCY[currency];
+  const maxAmt = MAX_AMOUNTS_BY_CURRENCY[currency];
+  if (amount < minAmt) {
+    res.status(400).json({ error: `Minimum donation amount is ${currency} ${minAmt.toLocaleString()}.` });
+    return;
+  }
+  if (amount > maxAmt) {
+    res.status(400).json({ error: `Maximum online donation amount is ${currency} ${maxAmt.toLocaleString()}.` });
+    return;
+  }
+
+  const amountMinor = Math.round(amount * 100);
+  const reference = `CQRN-DON-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+  const secretKey = (process.env.PAYSTACK_SECRET_KEY || '').trim();
+  const store = loadStore();
+  const directLink = (store.settings.donation?.paystackPaymentLink || '').trim();
+  const now = new Date().toISOString();
+
+  // Mode 1: Dynamic server-side Paystack Checkout via PAYSTACK_SECRET_KEY
+  if (secretKey) {
+    const callbackUrl = `${getTrustedCallbackOrigin(req)}/donate`;
+    try {
+      const response = await fetch('https://api.paystack.co/transaction/initialize', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email,
+          amount: amountMinor,
+          currency,
+          reference,
+          callback_url: callbackUrl,
+          metadata: {
+            donor_name: fullName,
+            donor_phone: phoneNumber,
+            cause,
+            frequency,
+            dedication,
+            organization: 'Centre for Qur’anic Reciters, Nigeria (CQRN)',
+            custom_fields: [
+              { display_name: 'Donor Name', variable_name: 'donor_name', value: fullName },
+              { display_name: 'Cause', variable_name: 'cause', value: cause },
+              { display_name: 'Frequency', variable_name: 'frequency', value: frequency === 'monthly' ? 'Monthly Giving' : 'One-Time Gift' },
+            ],
+          },
+        }),
+      });
+
+      const payload = (await response.json()) as {
+        status?: boolean;
+        message?: string;
+        data?: { authorization_url?: string; access_code?: string; reference?: string };
+      };
+
+      if (!response.ok || !payload.status || !payload.data?.authorization_url) {
+        res.status(502).json({
+          error: payload.message || 'Unable to connect to Paystack checkout right now. Please try again or use bank transfer.',
+        });
+        return;
+      }
+
+      const record: DonationRecord = {
+        id: crypto.randomUUID(),
+        reference: payload.data.reference || reference,
+        donorName: fullName,
+        donorEmail: email,
+        donorPhone: phoneNumber,
+        cause,
+        frequency,
+        amountMinor,
+        currency,
+        status: 'pending',
+        paystackAccessCode: payload.data.access_code || '',
+        paystackChannel: '',
+        dedication,
+        paidAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      updateStore((draft) => {
+        draft.donations.unshift(record);
+      });
+
+      res.status(200).json({
+        mode: 'checkout',
+        authorizationUrl: payload.data.authorization_url,
+        reference: record.reference,
+      });
+      return;
+    } catch {
+      res.status(502).json({
+        error: 'Unable to reach Paystack right now. Please try again shortly or submit a pledge.',
+      });
+      return;
+    }
+  }
+
+  // Mode 2: Admin-configured direct Paystack Payment Link fallback
+  if (isSafePaystackLink(directLink)) {
+    const record: DonationRecord = {
+      id: crypto.randomUUID(),
+      reference,
+      donorName: fullName,
+      donorEmail: email,
+      donorPhone: phoneNumber,
+      cause,
+      frequency,
+      amountMinor,
+      currency,
+      status: 'link_redirect',
+      paystackAccessCode: '',
+      paystackChannel: 'payment_link',
+      dedication,
+      paidAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    updateStore((draft) => {
+      draft.donations.unshift(record);
+    });
+
+    res.status(200).json({
+      mode: 'link',
+      authorizationUrl: directLink,
+      reference,
+    });
+    return;
+  }
+
+  res.status(503).json({
+    error:
+      'Online Paystack checkout is not connected yet. Set PAYSTACK_SECRET_KEY in your server Secrets or paste your official Paystack Payment Link in Admin → Page Content Management → Donation & Official Bank Details.',
+  });
+});
+
+app.get('/api/paystack/verify/:reference', paymentLimiter, async (req: Request, res: Response) => {
+  const reference = String(req.params.reference || '').trim();
+  if (!/^CQRN-DON-[A-Za-z0-9-]+$/.test(reference) || reference.length > 80) {
+    res.status(400).json({ error: 'Invalid transaction reference.' });
+    return;
+  }
+
+  const secretKey = (process.env.PAYSTACK_SECRET_KEY || '').trim();
+  if (!secretKey) {
+    res.status(503).json({ error: 'Paystack verification is not configured on this server yet.' });
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+        },
+      },
+    );
+    const payload = (await response.json()) as {
+      status?: boolean;
+      message?: string;
+      data?: {
+        status?: string;
+        reference?: string;
+        amount?: number;
+        currency?: string;
+        channel?: string;
+        paid_at?: string;
+        customer?: { email?: string };
+        metadata?: { donor_name?: string; cause?: string; frequency?: string };
+      };
+    };
+
+    if (!response.ok || !payload.status || !payload.data) {
+      res.status(404).json({ error: payload.message || 'Transaction could not be verified.' });
+      return;
+    }
+
+    const tx = payload.data;
+    const mappedStatus: DonationRecord['status'] =
+      tx.status === 'success'
+        ? 'success'
+        : tx.status === 'abandoned'
+          ? 'abandoned'
+          : tx.status === 'failed'
+            ? 'failed'
+            : 'pending';
+
+    let savedRecord: DonationRecord | undefined;
+    updateStore((draft) => {
+      const existing = draft.donations.find((d) => d.reference === reference);
+      if (existing) {
+        existing.status = mappedStatus;
+        existing.paystackChannel = tx.channel || existing.paystackChannel;
+        existing.paidAt = tx.paid_at || existing.paidAt;
+        existing.updatedAt = new Date().toISOString();
+        savedRecord = { ...existing };
+      }
+    });
+
+    res.json({
+      verified: mappedStatus === 'success',
+      status: mappedStatus,
+      reference: tx.reference || reference,
+      amountMinor: tx.amount || savedRecord?.amountMinor || 0,
+      currency: tx.currency || savedRecord?.currency || 'NGN',
+      channel: tx.channel || savedRecord?.paystackChannel || '',
+      paidAt: tx.paid_at || savedRecord?.paidAt || null,
+      donorName: savedRecord?.donorName || tx.metadata?.donor_name || 'Valued Donor',
+      cause: savedRecord?.cause || tx.metadata?.cause || 'General Institutional Support',
+      frequency: savedRecord?.frequency || tx.metadata?.frequency || 'one_time',
+    });
+  } catch {
+    res.status(502).json({ error: 'Unable to verify payment with Paystack right now.' });
+  }
+});
+
+app.get('/api/admin/donations', requireAdmin, (_req: Request, res: Response) => {
+  const store = loadStore();
+  res.json({ donations: store.donations });
+});
+
+const assistantLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many assistant messages. Please wait a moment and try again.' },
+});
+
+const assistantSchema = z.object({
+  message: z.string().trim().min(1, 'Please enter a question.').max(1000),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'model']),
+        text: z.string().trim().min(1).max(1200),
+      }),
+    )
+    .max(8)
+    .optional()
+    .default([]),
+});
+
+app.post('/api/assistant', assistantLimiter, async (req: Request, res: Response) => {
+  const parsed = assistantSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid assistant request.' });
+    return;
+  }
+
+  try {
+    const store = loadStore();
+    const publishedOffices = store.offices.filter((o) => o.published !== false).length;
+    const publishedPartners = store.partners.filter((p) => p.published !== false).length;
+    const reply = await generateAssistantReply(
+      parsed.data.message,
+      parsed.data.history,
+      store.settings,
+      publishedOffices,
+      publishedPartners,
+    );
+    res.json({ reply });
+  } catch (err) {
+    const errorObj = err as Error & { status?: number; statusCode?: number };
+    const status = errorObj.statusCode || errorObj.status || 500;
+    if (status === 400 || status === 403) {
+      res.status(503).json({
+        error: 'The AI Assistant service key could not be verified. Please check GEMINI_API_KEY in Settings > Secrets.',
+      });
+      return;
+    }
+    if (status === 429) {
+      res.status(429).json({
+        error: 'The AI Assistant is temporarily busy due to quota limits. Please try again shortly or browse the 20 FAQs.',
+      });
+      return;
+    }
+    res.status(status >= 400 && status < 600 ? status : 500).json({
+      error: errorObj.message || 'Unable to generate a response right now. Please try again or browse the 20 FAQs.',
+    });
+  }
+});
+
 app.get('/api/messages', requireAdmin, (req: Request, res: Response) => {
   const store = loadStore();
   const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
@@ -1350,6 +1898,37 @@ const leadershipSchema = z.object({
   published: z.boolean().default(true),
 });
 
+const trusteeSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  slug: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(2).max(140),
+  title: z.string().trim().min(2).max(140),
+  bio: z.string().trim().max(3000).default(''),
+  qualifications: z.string().trim().max(1200).default(''),
+  responsibilities: z.array(z.string().trim().max(300)).max(20).default([]),
+  location: z.string().trim().max(120).default(''),
+  termLabel: z.string().trim().max(120).default(''),
+  email: z.string().trim().max(150).default(''),
+  phone: z.string().trim().max(40).default(''),
+  mediaUrl: safeUrlSchema.default(''),
+  order: z.number().int().min(0).max(999).default(0),
+  published: z.boolean().default(true),
+  isSample: z.boolean().optional(),
+});
+
+const certificateSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  title: z.string().trim().min(2).max(180),
+  issuingAuthority: z.string().trim().max(180).default(''),
+  registrationNumber: z.string().trim().max(100).default(''),
+  issueDate: z.string().trim().max(80).default(''),
+  fileUrl: safeUrlSchema.default(''),
+  fileType: z.enum(['image', 'pdf']).default('image'),
+  description: z.string().trim().max(600).default(''),
+  published: z.boolean().default(true),
+  isSample: z.boolean().optional(),
+});
+
 const programSchema = z.object({
   id: z.string().trim().min(1).max(80),
   title: z.string().trim().min(2).max(160),
@@ -1385,12 +1964,14 @@ const settingsPatchSchema = z.object({
     .optional(),
   services: z.array(serviceItemSchema).length(3).optional(),
   leadership: z.array(leadershipSchema).max(50).optional(),
+  trustees: z.array(trusteeSchema).max(50).optional(),
+  certificates: z.array(certificateSchema).max(50).optional(),
   programs: z.array(programSchema).max(50).optional(),
   contact: z
     .object({
       officialAddress: z.string().trim().max(400).default(''),
-      phoneNumber: z.string().trim().max(40).default(''),
-      whatsappNumber: z.string().trim().max(40).default(''),
+      phoneNumber: z.string().trim().max(120).default(''),
+      whatsappNumber: z.string().trim().max(120).default(''),
       emailAddress: z.string().trim().max(150).default(''),
       workingHours: z.string().trim().max(200).default(''),
       googleMapsEmbedUrl: safeUrlSchema.default(''),
@@ -1399,10 +1980,28 @@ const settingsPatchSchema = z.object({
           facebook: safeUrlSchema.default(''),
           x: safeUrlSchema.default(''),
           instagram: safeUrlSchema.default(''),
+          tiktok: safeUrlSchema.default(''),
           youtube: safeUrlSchema.default(''),
           linkedin: safeUrlSchema.default(''),
         })
         .optional(),
+    })
+    .optional(),
+  donation: z
+    .object({
+      headline: z.string().trim().max(200).default(''),
+      description: z.string().trim().max(1000).default(''),
+      bankName: z.string().trim().max(120).default(''),
+      accountName: z.string().trim().max(160).default(''),
+      accountNumber: z.string().trim().max(60).default(''),
+      sortCodeOrSwift: z.string().trim().max(60).default(''),
+      currency: z.string().trim().max(40).default('NGN (₦)'),
+      paystackPaymentLink: safeUrlSchema
+        .default('')
+        .refine((val) => !val.trim() || isSafePaystackLink(val), {
+          message: 'Paystack payment link must be a valid https://paystack.com or https://paystack.shop URL.',
+        }),
+      instructions: z.string().trim().max(1000).default(''),
     })
     .optional(),
   footerDescription: z.string().trim().max(500).optional(),
@@ -1437,6 +2036,12 @@ app.patch('/api/admin/settings', requireAdmin, (req: Request, res: Response) => 
             },
           }
         : draft.settings.contact,
+      donation: data.donation
+        ? {
+            ...draft.settings.donation,
+            ...data.donation,
+          }
+        : draft.settings.donation,
       programs: data.programs
         ? data.programs.map((p) => ({ ...p, createdAt: p.createdAt || new Date().toISOString() }))
         : draft.settings.programs,
@@ -1483,6 +2088,7 @@ app.get('/api/admin/overview', requireAdmin, (_req: Request, res: Response) => {
   }));
 
   const envAdmin = getEnvAdminConfig();
+  const supabase = getSupabaseStatus();
   res.json({
     stats,
     recentCandidates,
@@ -1498,6 +2104,8 @@ app.get('/api/admin/overview', requireAdmin, (_req: Request, res: Response) => {
       ),
       logoUploaded: Boolean(store.settings.logoMediaUrl),
       heroMediaUploaded: Boolean(store.settings.heroMediaUrl),
+      supabaseConfigured: supabase.configured,
+      supabaseConnected: supabase.connected,
     },
   });
 });
@@ -1525,6 +2133,8 @@ app.use((err: Error, _req: Request, res: Response, _next: express.NextFunction) 
 void requiredSafeUrlSchema;
 
 async function startServer(): Promise<void> {
+  await initializeStore();
+
   if (!IS_PROD) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -1540,7 +2150,10 @@ async function startServer(): Promise<void> {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CQRN server running on http://localhost:${PORT}`);
+    const supabase = getSupabaseStatus();
+    console.log(
+      `CQRN server running on http://localhost:${PORT} (database: ${supabase.connected ? 'Supabase PostgreSQL' : 'local JSON store'})`,
+    );
   });
 }
 

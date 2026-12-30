@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/assets/aistudio/image_d55d6608.png" />
+    <link rel="shortcut icon" type="image/png" href="/assets/aistudio/image_d55d6608.png" />
+    <link rel="apple-touch-icon" href="/assets/aistudio/image_d55d6608.png" />
     <title>Home | Centre for Qur’anic Reciters, Nigeria (CQRN)</title>
     <meta
       name="description"
@@ -15,15 +18,26 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#0756A5" />
+    <meta name="theme-color" content="#040E26" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('cqrn_theme_v1');
+          var theme = saved === 'white-blue' ? 'white-blue' : 'shiny-dark-blue';
+          document.documentElement.dataset.theme = theme;
+        } catch (e) {
+          document.documentElement.dataset.theme = 'shiny-dark-blue';
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#F7FAFD] text-[#202B3C] antialiased selection:bg-[#EAF4FF] selection:text-[#07346B]">
+  <body class="bg-[#040E26] text-white antialiased selection:bg-[#38BDF8]/30 selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

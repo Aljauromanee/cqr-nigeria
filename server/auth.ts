@@ -118,12 +118,45 @@ export function requireAdmin(req: AuthedRequest, res: Response, next: NextFuncti
   next();
 }
 
-export function getEnvAdminConfig(): { configured: boolean; username: string; passwordHash: string } {
+export function normalizeRecoveryCode(code: string): string {
+  return code.toUpperCase().replaceAll(/[^A-Z0-9]/g, '');
+}
+
+export function generateRecoveryCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.randomBytes(12);
+  let raw = '';
+  for (let i = 0; i < 12; i++) {
+    raw += alphabet[bytes[i] % alphabet.length];
+  }
+  return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+}
+
+export function getEnvAdminConfig(): {
+  configured: boolean;
+  username: string;
+  passwordHash: string;
+  usesPlainEnvSecret: boolean;
+} {
   const username = (process.env.ADMIN_USERNAME || 'admin').trim();
   const passwordHash = (process.env.ADMIN_PASSWORD_HASH || '').trim();
+  const plainPassword = (process.env.ADMIN_PASSWORD || '').trim();
   return {
-    configured: Boolean(passwordHash),
+    configured: Boolean(passwordHash || plainPassword),
     username,
     passwordHash,
+    usesPlainEnvSecret: !passwordHash && Boolean(plainPassword),
   };
+}
+
+export function verifyEnvAdminPassword(plain: string): boolean {
+  const passwordHash = (process.env.ADMIN_PASSWORD_HASH || '').trim();
+  if (passwordHash) {
+    return verifyPassword(plain, passwordHash);
+  }
+  const plainPassword = (process.env.ADMIN_PASSWORD || '').trim();
+  if (plainPassword) {
+    return safeEqualString(plain, plainPassword);
+  }
+  return false;
 }

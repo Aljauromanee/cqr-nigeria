@@ -9,7 +9,7 @@ import { SafeMediaFrame } from '../components/CqrnBrand.tsx';
 
 export function BlogDetailPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { toast } = useSite();
+  const { toast, showPopup } = useSite();
 
   const [blog, setBlog] = useState<BlogPost | null>(null);
   const [comments, setComments] = useState<BlogComment[]>([]);
@@ -84,8 +84,22 @@ export function BlogDetailPage() {
       setContent('');
       setReplyToId(null);
       toast('Comment submitted for moderation.', 'success');
+      showPopup({
+        type: 'success',
+        title: 'Comment Submitted',
+        message:
+          res.message ||
+          'Thank you for sharing your response. It will appear publicly once reviewed by CQRN administrators.',
+        closeLabel: 'Done',
+      });
     } catch (err) {
-      setCommentError(err instanceof Error ? err.message : 'Unable to submit comment.');
+      const msg = err instanceof Error ? err.message : 'Unable to submit comment.';
+      setCommentError(msg);
+      showPopup({
+        type: 'error',
+        title: 'Comment Not Submitted',
+        message: msg,
+      });
     } finally {
       setSubmitting(false);
     }

@@ -57,6 +57,68 @@ export interface LeadershipMember {
   published: boolean;
 }
 
+export interface TrusteeMember {
+  id: string;
+  slug: string;
+  name: string;
+  title: string;
+  bio: string;
+  qualifications: string;
+  responsibilities: string[];
+  location: string;
+  termLabel: string;
+  email: string;
+  phone: string;
+  mediaUrl: string;
+  order: number;
+  published: boolean;
+  isSample?: boolean;
+}
+
+export interface RegisteredCertificate {
+  id: string;
+  title: string;
+  issuingAuthority: string;
+  registrationNumber: string;
+  issueDate: string;
+  fileUrl: string;
+  fileType: 'image' | 'pdf';
+  description: string;
+  published: boolean;
+  isSample?: boolean;
+}
+
+export interface DonationInfo {
+  headline: string;
+  description: string;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  sortCodeOrSwift: string;
+  currency: string;
+  paystackPaymentLink: string;
+  instructions: string;
+}
+
+export interface DonationRecord {
+  id: string;
+  reference: string;
+  donorName: string;
+  donorEmail: string;
+  donorPhone: string;
+  cause: string;
+  frequency: 'one_time' | 'monthly';
+  amountMinor: number;
+  currency: 'NGN' | 'USD' | 'GBP';
+  status: 'pending' | 'success' | 'failed' | 'abandoned' | 'link_redirect';
+  paystackAccessCode: string;
+  paystackChannel: string;
+  dedication: string;
+  paidAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ProgramEvent {
   id: string;
   title: string;
@@ -81,6 +143,7 @@ export interface ContactInfo {
     facebook: string;
     x: string;
     instagram: string;
+    tiktok: string;
     youtube: string;
     linkedin: string;
   };
@@ -105,8 +168,11 @@ export interface SiteSettings {
   coreValues: Array<{ title: string; description: string }>;
   services: ServiceItem[];
   leadership: LeadershipMember[];
+  trustees: TrusteeMember[];
+  certificates: RegisteredCertificate[];
   programs: ProgramEvent[];
   contact: ContactInfo;
+  donation: DonationInfo;
   footerDescription: string;
   copyrightText: string;
   seoTitleSuffix: string;
@@ -172,10 +238,12 @@ export interface BlogComment {
   updatedAt: string;
 }
 
+export type OfficeType = 'International' | 'National' | 'State';
+
 export interface OfficeBranch {
   id: string;
   name: string;
-  officeType: 'National Headquarters' | 'State Branch';
+  officeType: OfficeType;
   state: string;
   address: string;
   representativeName: string;

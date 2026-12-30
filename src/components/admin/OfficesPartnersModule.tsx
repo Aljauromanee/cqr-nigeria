@@ -1,10 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
-import { apiRequest } from '../../lib/api.ts';
-import type { MediaItem, OfficeBranch, Partner, PartnerCategory } from '../../types/cqrn.ts';
-import { NIGERIAN_STATES, PARTNER_CATEGORIES } from '../../types/cqrn.ts';
+import {
+  Flag,
+  Globe2,
+  MapPin,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { apiRequest, uploadMediaWithProgress } from '../../lib/api.ts';
+import type {
+  MediaItem,
+  OfficeBranch,
+  OfficeType,
+  Partner,
+  PartnerCategory,
+} from '../../types/cqrn.ts';
+import { PARTNER_CATEGORIES } from '../../types/cqrn.ts';
 import { useSite } from '../../context/SiteContext.tsx';
+import { LocationSelectorModal } from '../LocationSelectorModal.tsx';
+import { normalizeOfficeType } from '../../data/locations.ts';
+
+const MAX_LOGO_BYTES = 10 * 1024 * 1024;
+const ALLOWED_LOGO_EXTS = /\.(jpe?g|png|webp|gif)$/i;
 
 export function OfficesModule({ onDataChange }: { onDataChange: () => void }) {
   const { toast, refreshSite } = useSite();
@@ -12,9 +33,10 @@ export function OfficesModule({ onDataChange }: { onDataChange: () => void }) {
   const [mediaImages, setMediaImages] = useState<MediaItem[]>([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<OfficeBranch | null>(null);
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
 
   const [name, setName] = useState('');
-  const [officeType, setOfficeType] = useState<OfficeBranch['officeType']>('State Branch');
+  const [officeType, setOfficeType] = useState<OfficeType>('State');
   const [state, setState] = useState('');
   const [address, setAddress] = useState('');
   const [representativeName, setRepresentativeName] = useState('');
@@ -30,7 +52,12 @@ export function OfficesModule({ onDataChange }: { onDataChange: () => void }) {
         apiRequest<{ offices: OfficeBranch[] }>('/api/admin/offices', {}, true),
         apiRequest<{ media: MediaItem[] }>('/api/media', {}, true),
       ]);
-      setOffices(oData.offices);
+      setOffices(
+        oData.offices.map((o) => ({
+          ...o,
+          officeType: normalizeOfficeType(o.officeType),
+        })),
+      );
       setMediaImages(mData.media.filter((m) => m.type === 'image'));
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Unable to load offices.', 'error');
@@ -45,7 +72,7 @@ export function OfficesModule({ onDataChange }: { onDataChange: () => void }) {
     if (item) {
       setEditing(item);
       setName(item.name);
-      setOfficeType(item.officeType);
+      setOfficeType(normalizeOfficeType(item.officeType));
       setState(item.state);
       setAddress(item.address);
       setRepresentativeName(item.representativeName);
@@ -57,7 +84,7 @@ export function OfficesModule({ onDataChange }: { onDataChange: () => void }) {
     } else {
       setEditing(null);
       setName('');
-      setOfficeType('State Branch');
+      setOfficeType('State');
       setState('');
       setAddress('');
       setRepresentativeName('');
@@ -70,8 +97,29 @@ export function OfficesModule({ onDataChange }: { onDataChange: () => void }) {
     setOpen(true);
   }
 
+  function handleSelectOfficeType(nextType: OfficeType) {
+    if (nextType !== officeType) {
+      setState('');
+    }
+    setOfficeType(nextType);
+    setLocationModalOpen(true);
+  }
+
   async function handleSave(e: FormEvent) {
     e.preventDefault();
+    if (!state.trim()) {
+      toast(
+        officeType === 'International'
+          ? 'Please select a continent.'
+          : officeType === 'National'
+            ? 'Please select a country and capital city.'
+            : 'Please select a state.',
+        'error',
+      );
+      setLocationModalOpen(true);
+      return;
+    }
+
     const payload = {
       name,
       officeType,
@@ -86,16 +134,24 @@ export function OfficesModule({ onDataChange }: { onDataChange: () => void }) {
     };
     try {
       if (editing) {
-        await apiRequest(`/api/offices/${editing.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        }, true);
+        await apiRequest(
+          `/api/offices/${editing.id}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify(payload),
+          },
+          true,
+        );
         toast('Office updated.', 'success');
       } else {
-        await apiRequest('/api/offices', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        }, true);
+        await apiRequest(
+          '/api/offices',
+          {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          },
+          true,
+        );
         toast('Office added.', 'success');
       }
       setOpen(false);
@@ -119,13 +175,20 @@ export function OfficesModule({ onDataChange }: { onDataChange: () => void }) {
     }
   }
 
+  const locationFieldLabel =
+    officeType === 'International'
+      ? 'Continent'
+      : officeType === 'National'
+        ? 'Country & Capital City'
+        : 'Nigerian State';
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-bold text-[#07346B]">Offices &amp; Branches</h2>
           <p className="text-sm text-[#687586]">
-            Add only verified National Headquarters and State Branch records.
+            Manage International (by continent), National (by country capital), and State branch offices.
           </p>
         </div>
         <button
@@ -140,7 +203,7 @@ export function OfficesModule({ onDataChange }: { onDataChange: () => void }) {
 
       {offices.length === 0 ? (
         <div className="rounded-xl border border-[#0756A5]/12 bg-white p-10 text-center text-sm text-[#687586]">
-          No offices added yet. Add verified National HQ or State Branch details above.
+          No offices added yet. Add verified International, National, or State office details above.
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -198,29 +261,55 @@ export function OfficesModule({ onDataChange }: { onDataChange: () => void }) {
                 onChange={(e) => setName(e.target.value)}
                 className="w-full rounded-lg border border-[#0756A5]/20 bg-[#F7FAFD] px-3 py-2 text-sm"
               />
-              <div className="grid grid-cols-2 gap-3">
-                <select
-                  value={officeType}
-                  onChange={(e) => setOfficeType(e.target.value as OfficeBranch['officeType'])}
-                  className="rounded-lg border border-[#0756A5]/20 bg-[#F7FAFD] px-3 py-2 text-sm"
-                >
-                  <option value="National Headquarters">National Headquarters</option>
-                  <option value="State Branch">State Branch</option>
-                </select>
-                <select
-                  required
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                  className="rounded-lg border border-[#0756A5]/20 bg-[#F7FAFD] px-3 py-2 text-sm"
-                >
-                  <option value="">Select state...</option>
-                  {NIGERIAN_STATES.map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
+
+              {/* Office Tier Selector — clicking any tier opens its searchable popup */}
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-[#687586]">
+                  Office Level (click to open searchable selector)
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { key: 'International', icon: Globe2 },
+                      { key: 'National', icon: Flag },
+                      { key: 'State', icon: MapPin },
+                    ] as const
+                  ).map(({ key, icon: Icon }) => {
+                    const active = officeType === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => handleSelectOfficeType(key)}
+                        className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-xs font-semibold transition-colors ${
+                          active
+                            ? 'border-[#0756A5] bg-[#0756A5] text-white'
+                            : 'border-[#0756A5]/20 bg-[#F7FAFD] text-[#07346B] hover:bg-[#EAF4FF]'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span>{key}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+
+              {/* Searchable Location Trigger */}
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-[#687586]">{locationFieldLabel}</p>
+                <button
+                  type="button"
+                  onClick={() => setLocationModalOpen(true)}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#0756A5]/25 bg-[#F7FAFD] px-3.5 py-2.5 text-left text-sm transition-colors hover:border-[#0756A5] hover:bg-[#EAF4FF]/60"
+                >
+                  <span className={state ? 'font-medium text-[#07346B]' : 'text-[#687586]'}>
+                    {state || `Click to search & select ${locationFieldLabel.toLowerCase()}...`}
+                  </span>
+                  <Search className="h-4 w-4 shrink-0 text-[#0756A5]" />
+                </button>
+              </div>
+
               <input
                 required
                 placeholder="Official street address"
@@ -279,10 +368,17 @@ export function OfficesModule({ onDataChange }: { onDataChange: () => void }) {
                 Publish publicly on Offices page
               </label>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-[#0756A5]/20 px-4 py-2 text-xs font-semibold text-[#687586]">
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="rounded-lg border border-[#0756A5]/20 px-4 py-2 text-xs font-semibold text-[#687586]"
+                >
                   Cancel
                 </button>
-                <button type="submit" className="rounded-lg bg-[#0756A5] px-5 py-2 text-xs font-semibold text-white hover:bg-[#07346B]">
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#0756A5] px-5 py-2 text-xs font-semibold text-white hover:bg-[#07346B]"
+                >
                   Save Office
                 </button>
               </div>
@@ -290,6 +386,14 @@ export function OfficesModule({ onDataChange }: { onDataChange: () => void }) {
           </div>
         </div>
       ) : null}
+
+      <LocationSelectorModal
+        open={locationModalOpen}
+        officeType={officeType}
+        selectedValue={state}
+        onSelect={(val) => setState(val)}
+        onClose={() => setLocationModalOpen(false)}
+      />
     </div>
   );
 }
@@ -307,6 +411,9 @@ export function PartnersModule({ onDataChange }: { onDataChange: () => void }) {
   const [logoUrl, setLogoUrl] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [published, setPublished] = useState(true);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -343,7 +450,44 @@ export function PartnersModule({ onDataChange }: { onDataChange: () => void }) {
       setWebsiteUrl('');
       setPublished(true);
     }
+    setUploadProgress(0);
     setOpen(true);
+  }
+
+  async function handleDirectLogoUpload(file: File | null) {
+    if (!file) return;
+    if (!file.type.startsWith('image/') && !ALLOWED_LOGO_EXTS.test(file.name)) {
+      toast('Please select a valid image file (JPG, PNG, WEBP, or GIF).', 'error');
+      return;
+    }
+    if (file.size > MAX_LOGO_BYTES) {
+      toast('Partner logo must be 10 MB or smaller.', 'error');
+      return;
+    }
+
+    setUploadingLogo(true);
+    setUploadProgress(0);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('title', name.trim() ? `${name.trim()} Logo` : file.name.replace(/\.[^.]+$/, ''));
+      formData.append('caption', 'Official partner logo for marquee display');
+      formData.append('section', 'partners');
+      formData.append('published', 'true');
+
+      const result = await uploadMediaWithProgress(formData, setUploadProgress);
+      setLogoUrl(result.media.url);
+      setMediaImages((prev) => [result.media, ...prev]);
+      toast('Partner logo uploaded and selected.', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to upload partner logo.', 'error');
+    } finally {
+      setUploadingLogo(false);
+      setUploadProgress(0);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
   }
 
   async function handleSave(e: FormEvent) {
@@ -351,17 +495,25 @@ export function PartnersModule({ onDataChange }: { onDataChange: () => void }) {
     const payload = { name, category, description, logoUrl, websiteUrl, published };
     try {
       if (editing) {
-        await apiRequest(`/api/partners/${editing.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        }, true);
+        await apiRequest(
+          `/api/partners/${editing.id}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify(payload),
+          },
+          true,
+        );
         toast('Partner updated.', 'success');
       } else {
-        await apiRequest('/api/partners', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        }, true);
-        toast('Partner added.', 'success');
+        await apiRequest(
+          '/api/partners',
+          {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          },
+          true,
+        );
+        toast('Partner added to marquee.', 'success');
       }
       setOpen(false);
       await load();
@@ -388,9 +540,11 @@ export function PartnersModule({ onDataChange }: { onDataChange: () => void }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold text-[#07346B]">Partner Management</h2>
+          <h2 className="font-display text-2xl font-bold text-[#07346B]">
+            Partner Management (Logo Marquee)
+          </h2>
           <p className="text-sm text-[#687586]">
-            Add only officially confirmed partner organizations and uploaded logos.
+            Published real company logos automatically scroll right-to-left in the public Partners marquee. Controlled exclusively by the administrator.
           </p>
         </div>
         <button
@@ -405,15 +559,27 @@ export function PartnersModule({ onDataChange }: { onDataChange: () => void }) {
 
       {partners.length === 0 ? (
         <div className="rounded-xl border border-[#0756A5]/12 bg-white p-10 text-center text-sm text-[#687586]">
-          No confirmed partner records added yet. The six official partner categories remain displayed publicly.
+          No confirmed partner logos added yet. Upload real partner company logos above to start the right-to-left marquee.
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {partners.map((p) => (
             <article key={p.id} className="rounded-xl border border-[#0756A5]/12 bg-white p-5">
+              {p.logoUrl ? (
+                <div className="cqrn-partner-tile mb-3 flex h-16 items-center justify-center rounded-lg border border-[#0756A5]/12 bg-[#F7FAFD] px-4">
+                  <img
+                    src={p.logoUrl}
+                    alt={`${p.name} logo`}
+                    referrerPolicy="no-referrer"
+                    className="max-h-10 w-auto max-w-[140px] object-contain"
+                  />
+                </div>
+              ) : null}
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs text-[#687586]">{p.category}</p>
+                  <p className="text-xs text-[#687586]">
+                    {p.category} · {p.published ? 'Published' : 'Hidden'}
+                  </p>
                   <h3 className="mt-1 font-display text-base font-bold text-[#07346B]">{p.name}</h3>
                 </div>
                 <div className="flex gap-1">
@@ -441,7 +607,7 @@ export function PartnersModule({ onDataChange }: { onDataChange: () => void }) {
 
       {open ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between border-b border-[#0756A5]/10 pb-3">
               <h3 className="font-display text-lg font-bold text-[#07346B]">
                 {editing ? 'Edit Partner' : 'Add Partner'}
@@ -453,7 +619,7 @@ export function PartnersModule({ onDataChange }: { onDataChange: () => void }) {
             <form onSubmit={handleSave} className="mt-4 space-y-3.5">
               <input
                 required
-                placeholder="Verified partner name"
+                placeholder="Verified partner / company name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full rounded-lg border border-[#0756A5]/20 bg-[#F7FAFD] px-3 py-2 text-sm"
@@ -469,18 +635,54 @@ export function PartnersModule({ onDataChange }: { onDataChange: () => void }) {
                   </option>
                 ))}
               </select>
-              <select
-                value={logoUrl}
-                onChange={(e) => setLogoUrl(e.target.value)}
-                className="w-full rounded-lg border border-[#0756A5]/20 bg-[#F7FAFD] px-3 py-2 text-sm"
-              >
-                <option value="">No uploaded logo</option>
-                {mediaImages.map((m) => (
-                  <option key={m.id} value={m.url}>
-                    {m.title}
-                  </option>
-                ))}
-              </select>
+
+              {/* Direct Logo Upload + Existing Media Picker */}
+              <div className="rounded-xl border border-[#0756A5]/15 bg-[#F7FAFD] p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#07346B]">Company Logo</span>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    onChange={(e) => void handleDirectLogoUpload(e.target.files?.[0] ?? null)}
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingLogo}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0756A5] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#07346B] disabled:opacity-60"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploadingLogo ? `Uploading ${uploadProgress}%` : 'Upload Logo File'}
+                  </button>
+                </div>
+
+                {logoUrl ? (
+                  <div className="cqrn-partner-tile flex h-20 items-center justify-center rounded-lg border border-[#0756A5]/15 bg-white px-4">
+                    <img
+                      src={logoUrl}
+                      alt="Selected partner logo preview"
+                      referrerPolicy="no-referrer"
+                      className="max-h-12 w-auto max-w-[160px] object-contain"
+                    />
+                  </div>
+                ) : null}
+
+                <select
+                  value={logoUrl}
+                  onChange={(e) => setLogoUrl(e.target.value)}
+                  className="w-full rounded-lg border border-[#0756A5]/20 bg-white px-3 py-2 text-xs"
+                >
+                  <option value="">Or pick an existing image from Media Library...</option>
+                  {mediaImages.map((m) => (
+                    <option key={m.id} value={m.url}>
+                      {m.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <input
                 type="url"
                 placeholder="Official website URL (https://...)"
@@ -501,13 +703,20 @@ export function PartnersModule({ onDataChange }: { onDataChange: () => void }) {
                   checked={published}
                   onChange={(e) => setPublished(e.target.checked)}
                 />
-                Publish publicly
+                Publish publicly in right-to-left Logo Marquee
               </label>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-[#0756A5]/20 px-4 py-2 text-xs font-semibold text-[#687586]">
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="rounded-lg border border-[#0756A5]/20 px-4 py-2 text-xs font-semibold text-[#687586]"
+                >
                   Cancel
                 </button>
-                <button type="submit" className="rounded-lg bg-[#0756A5] px-5 py-2 text-xs font-semibold text-white hover:bg-[#07346B]">
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#0756A5] px-5 py-2 text-xs font-semibold text-white hover:bg-[#07346B]"
+                >
                   Save Partner
                 </button>
               </div>

@@ -24,7 +24,7 @@ const MEMORIZATION_OPTIONS = [
 ];
 
 export function RegisterPage() {
-  const { toast } = useSite();
+  const { toast, showPopup } = useSite();
   usePageMeta(
     'Candidate Registration | CQRN',
     'Register online as a candidate with the Centre for Qur’anic Reciters, Nigeria (CQRN).',
@@ -112,11 +112,26 @@ export function RegisterPage() {
       });
       setReceipt(data);
       toast('Registration submitted successfully.', 'success');
+      showPopup({
+        type: 'success',
+        title: 'Registration Confirmed',
+        message: `Thank you, ${data.fullName}. Your application has been recorded and is now Pending review by CQRN administrators.`,
+        reference: data.referenceNumber,
+        referenceLabel: 'Candidate Reference Number',
+        actionLabel: 'Print Slip',
+        onAction: () => window.print(),
+        closeLabel: 'View Summary',
+      });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to submit registration.';
       setErrorMsg(msg);
       toast(msg, 'error');
+      showPopup({
+        type: 'error',
+        title: 'Registration Not Submitted',
+        message: msg,
+      });
     } finally {
       setSubmitting(false);
     }

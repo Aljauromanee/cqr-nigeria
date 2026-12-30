@@ -145,6 +145,8 @@ interface DeploymentStatus {
   contactInfoConfigured: boolean;
   logoUploaded: boolean;
   heroMediaUploaded: boolean;
+  supabaseConfigured?: boolean;
+  supabaseConnected?: boolean;
 }
 
 export function SettingsModule({
@@ -152,11 +154,13 @@ export function SettingsModule({
 }: {
   deploymentStatus: DeploymentStatus | null;
 }) {
-  const { auth, toast, completeLogin } = useSite();
+  const { auth, toast, showPopup, completeLogin } = useSite();
   const [newUsername, setNewUsername] = useState(auth.username || '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [saving, setSaving] = useState(false);
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [generatingCode, setGeneratingCode] = useState(false);
 
   async function handleChangePassword(e: FormEvent) {
     e.preventDefault();
@@ -183,6 +187,35 @@ export function SettingsModule({
       toast(err instanceof Error ? err.message : 'Unable to update password.', 'error');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleGenerateRecoveryCode(e: FormEvent) {
+    e.preventDefault();
+    setGeneratingCode(true);
+    try {
+      const res = await apiRequest<{ recoveryCode: string }>(
+        '/api/auth/recovery-code',
+        {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword: recoveryPassword }),
+        },
+        true,
+      );
+      setRecoveryPassword('');
+      showPopup({
+        type: 'success',
+        title: 'New Recovery Code Generated',
+        message:
+          'Copy and store this one-time recovery code privately. Previous recovery codes are now invalid.',
+        reference: res.recoveryCode,
+        referenceLabel: 'One-Time Recovery Code',
+        closeLabel: 'Done',
+      });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to generate recovery code.', 'error');
+    } finally {
+      setGeneratingCode(false);
     }
   }
 
@@ -217,6 +250,13 @@ export function SettingsModule({
       done: Boolean(deploymentStatus?.appUrlConfigured),
       hint: 'Set automatically when published on AI Studio / Cloud Run.',
     },
+    {
+      label: 'Supabase PostgreSQL database connected',
+      done: Boolean(deploymentStatus?.supabaseConnected),
+      hint: deploymentStatus?.supabaseConfigured
+        ? 'Secrets detected, waiting for a successful database check. Restart the server after running supabase/schema.sql.'
+        : 'Add SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY in Settings → Secrets and restart.',
+    },
   ];
 
   return (
@@ -236,44 +276,75 @@ export function SettingsModule({
             Your administrator login is currently managed by server environment secrets (<code className="font-mono text-xs">ADMIN_USERNAME</code> and <code className="font-mono text-xs">ADMIN_PASSWORD_HASH</code>). Update those secrets in your hosting platform to rotate credentials.
           </p>
         ) : (
-          <form onSubmit={handleChangePassword} className="mt-4 max-w-md space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-[#687586]">Username</label>
-              <input
-                value={newUsername}
-                onChange={(e) => setNewUsername(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#0756A5]/20 bg-[#F7FAFD] px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#687586]">Current Password</label>
-              <input
-                type="password"
-                required
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#0756A5]/20 bg-[#F7FAFD] px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#687586]">New Password (8+ characters)</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#0756A5]/20 bg-[#F7FAFD] px-3 py-2 text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-[#0756A5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#07346B] disabled:opacity-60"
+          <div className="mt-4 space-y-8">
+            <form onSubmit={handleChangePassword} className="max-w-md space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#687586]">Username</label>
+                <input
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-[#0756A5]/20 bg-[#F7FAFD] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#687586]">Current Password</label>
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-[#0756A5]/20 bg-[#F7FAFD] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#687586]">New Password (8+ characters)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-[#0756A5]/20 bg-[#F7FAFD] px-3 py-2 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-[#0756A5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#07346B] disabled:opacity-60"
+              >
+                {saving ? 'Updating...' : 'Update Credentials'}
+              </button>
+            </form>
+
+            <form
+              onSubmit={handleGenerateRecoveryCode}
+              className="max-w-md space-y-3 border-t border-[#0756A5]/10 pt-6"
             >
-              {saving ? 'Updating...' : 'Update Credentials'}
-            </button>
-          </form>
+              <div>
+                <h4 className="font-display text-sm font-bold text-[#07346B]">Password Recovery Code</h4>
+                <p className="mt-1 text-xs text-[#687586]">
+                  Generate a fresh 12-character one-time code for the &ldquo;Forgot Password?&rdquo; form on the login screen.
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#687586]">Confirm Current Password</label>
+                <input
+                  type="password"
+                  required
+                  value={recoveryPassword}
+                  onChange={(e) => setRecoveryPassword(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-[#0756A5]/20 bg-[#F7FAFD] px-3 py-2 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={generatingCode}
+                className="rounded-lg border border-[#0756A5]/25 bg-white px-4 py-2 text-xs font-semibold text-[#07346B] hover:bg-[#EAF4FF] disabled:opacity-60"
+              >
+                {generatingCode ? 'Generating...' : 'Generate New Recovery Code'}
+              </button>
+            </form>
+          </div>
         )}
       </section>
 

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Trash2, Upload } from 'lucide-react';
+import { Trash2, Upload, X } from 'lucide-react';
 import { apiRequest, formatBytes, uploadMediaWithProgress } from '../../lib/api.ts';
 import type { MediaItem } from '../../types/cqrn.ts';
 import { useSite } from '../../context/SiteContext.tsx';
@@ -13,9 +13,22 @@ const SECTIONS: Array<{ value: MediaItem['section']; label: string }> = [
   { value: 'services', label: 'Services' },
   { value: 'blogs', label: 'Blog Featured' },
   { value: 'offices', label: 'Offices' },
-  { value: 'partners', label: 'Partners' },
+  { value: 'partners', label: 'Partners (Logo Marquee)' },
   { value: 'gallery', label: 'Institutional Gallery' },
 ];
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
+function isVideoFile(file: File): boolean {
+  if (file.type.startsWith('video/')) return true;
+  return /\.(mp4|webm|mov|m4v)$/i.test(file.name);
+}
+
+function isImageFile(file: File): boolean {
+  if (file.type.startsWith('image/')) return true;
+  return /\.(jpe?g|png|webp|gif)$/i.test(file.name);
+}
 
 export function MediaLibraryModule({ onDataChange }: { onDataChange: () => void }) {
   const { toast, refreshSite } = useSite();
@@ -24,7 +37,9 @@ export function MediaLibraryModule({ onDataChange }: { onDataChange: () => void 
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [altText, setAltText] = useState('');
@@ -45,6 +60,49 @@ export function MediaLibraryModule({ onDataChange }: { onDataChange: () => void 
   useEffect(() => {
     void loadMedia();
   }, [loadMedia]);
+
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [file]);
+
+  function handleFileChange(selected: File | null) {
+    if (!selected) {
+      setFile(null);
+      return;
+    }
+    const video = isVideoFile(selected);
+    const image = isImageFile(selected);
+    if (!video && !image) {
+      toast('Unsupported format. Upload JPG, PNG, WebP, GIF, MP4, WebM, or MOV.', 'error');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setFile(null);
+      return;
+    }
+    if (image && selected.size > MAX_IMAGE_BYTES) {
+      toast('Image files must be 10 MB or smaller.', 'error');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setFile(null);
+      return;
+    }
+    if (video && selected.size > MAX_VIDEO_BYTES) {
+      toast('Video files must be 50 MB or smaller.', 'error');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setFile(null);
+      return;
+    }
+    setFile(selected);
+    if (!title.trim()) {
+      setTitle(selected.name.replace(/\.[^/.]+$/, ''));
+    }
+  }
 
   async function handleUpload(e: FormEvent) {
     e.preventDefault();
@@ -68,6 +126,7 @@ export function MediaLibraryModule({ onDataChange }: { onDataChange: () => void 
       setTitle('');
       setDescription('');
       setAltText('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       toast('Media uploaded successfully.', 'success');
       await loadMedia();
       await refreshSite();
@@ -101,7 +160,7 @@ export function MediaLibraryModule({ onDataChange }: { onDataChange: () => void 
         body: JSON.stringify({ heroMediaUrl: item.url, heroMediaType: item.type }),
       }, true);
       await refreshSite();
-      toast('Assigned as Homepage Hero media.', 'success');
+      toast(`Assigned ${item.type} as Homepage Hero media.`, 'success');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Unable to assign hero media.', 'error');
     }
@@ -141,7 +200,7 @@ export function MediaLibraryModule({ onDataChange }: { onDataChange: () => void 
       <div>
         <h2 className="font-display text-2xl font-bold text-[#07346B]">Media Library</h2>
         <p className="text-sm text-[#687586]">
-          Upload authentic CQRN images (JPG, PNG, WebP up to 5 MB) and videos (MP4, WebM up to 25 MB).
+          Upload authentic CQRN images (JPG, PNG, WebP, GIF up to 10 MB) and videos (MP4, WebM, MOV up to 50 MB).
         </p>
       </div>
 
@@ -151,11 +210,12 @@ export function MediaLibraryModule({ onDataChange }: { onDataChange: () => void 
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-sm font-semibold text-[#202B3C]">Select File</label>
+            <label className="block text-sm font-semibold text-[#202B3C]">Select Image or Video</label>
             <input
+              ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
+              accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,video/x-m4v,.mp4,.webm,.mov,.m4v,.jpg,.jpeg,.png,.webp,.gif"
+              onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
               className="mt-1.5 w-full rounded-lg border border-[#0756A5]/20 bg-[#F7FAFD] px-3 py-2 text-xs"
             />
           </div>
@@ -202,6 +262,35 @@ export function MediaLibraryModule({ onDataChange }: { onDataChange: () => void 
           </div>
         </div>
 
+        {file && previewUrl ? (
+          <div className="flex flex-col gap-3 rounded-xl border border-[#0756A5]/20 bg-[#EAF4FF]/40 p-3 sm:flex-row sm:items-center">
+            <div className="h-24 w-40 shrink-0 overflow-hidden rounded-lg bg-[#040E26]">
+              {isVideoFile(file) ? (
+                <video src={previewUrl} controls muted playsInline className="h-full w-full object-cover" />
+              ) : (
+                <img src={previewUrl} alt="Upload preview" className="h-full w-full object-contain" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-[#07346B]">{file.name}</p>
+              <p className="mt-0.5 text-xs text-[#687586]">
+                {isVideoFile(file) ? 'VIDEO' : 'IMAGE'} · {formatBytes(file.size)} · Ready to upload
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setFile(null);
+                if (fileInputRef.current) fileInputRef.current.value = '';
+              }}
+              aria-label="Clear selected file"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#0756A5]/20 text-[#687586] hover:text-[#07346B]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        ) : null}
+
         {uploading ? (
           <div className="w-full overflow-hidden rounded-full bg-[#EAF4FF]">
             <div
@@ -229,7 +318,7 @@ export function MediaLibraryModule({ onDataChange }: { onDataChange: () => void 
         <div className="rounded-xl border border-[#0756A5]/12 bg-white p-10 text-center">
           <p className="font-display text-base font-semibold text-[#07346B]">No media uploaded yet</p>
           <p className="mt-1 text-sm text-[#687586]">
-            Upload the official CQRN logo, hero photo/video, and event photographs above.
+            Upload the official CQRN logo, partner logos, hero photo/video, and event photographs above.
           </p>
         </div>
       ) : (
@@ -241,7 +330,13 @@ export function MediaLibraryModule({ onDataChange }: { onDataChange: () => void 
             >
               <div className="aspect-[16/10] bg-[#EAF4FF]">
                 {item.type === 'video' ? (
-                  <video src={item.url} controls className="h-full w-full object-cover" />
+                  <video
+                    src={item.url}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="h-full w-full object-cover"
+                  />
                 ) : (
                   <img
                     src={item.url}

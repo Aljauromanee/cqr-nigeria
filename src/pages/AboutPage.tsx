@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { usePageMeta, useSite } from '../context/SiteContext.tsx';
 import { PARTNER_CATEGORIES } from '../types/cqrn.ts';
-import { isValidExternalHref } from '../lib/api.ts';
 import { SafeMediaFrame } from '../components/CqrnBrand.tsx';
+import { PartnerLogoMarquee } from '../components/PartnerLogoMarquee.tsx';
 
 export function AboutPage() {
   const { site } = useSite();
@@ -106,6 +106,59 @@ export function AboutPage() {
               </div>
             </div>
           </aside>
+        </div>
+      </section>
+
+      {/* Heritage & Tsangaya Tradition */}
+      <section className="border-b border-[#0756A5]/10 bg-white">
+        <div className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8 lg:pb-20">
+          <div className="border-t border-[#0756A5]/10 pt-14">
+            <p className="text-xs font-semibold tracking-wider text-[#0756A5]">
+              Heritage &amp; Reform
+            </p>
+            <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-[#07346B] sm:text-3xl">
+              Preserving Qur’anic Tradition While Modernizing Tsangaya Learning
+            </h2>
+            <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+              <figure className="overflow-hidden rounded-2xl border border-[#0756A5]/12 bg-[#F7FAFD]">
+                <div className="aspect-[16/10] w-full overflow-hidden">
+                  <img
+                    src="/assets/aistudio/image_1d761166.png"
+                    alt="Traditional courtyard Qur’anic learning circle with teacher and young students writing on wooden slates"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover object-center"
+                  />
+                </div>
+                <figcaption className="p-5">
+                  <p className="font-display text-sm font-bold text-[#07346B]">
+                    Generational Transmission of Qur’anic Knowledge
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#687586]">
+                    Rooted in centuries of dedicated recitation, scholarship, and teacher-student mentorship across communities.
+                  </p>
+                </figcaption>
+              </figure>
+
+              <figure className="overflow-hidden rounded-2xl border border-[#0756A5]/12 bg-[#F7FAFD]">
+                <div className="aspect-[16/10] w-full overflow-hidden">
+                  <img
+                    src="/assets/aistudio/image_f02038c7.png"
+                    alt="West African Tsangaya students reciting from traditional wooden Allo slates"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover object-top"
+                  />
+                </div>
+                <figcaption className="p-5">
+                  <p className="font-display text-sm font-bold text-[#07346B]">
+                    Strengthening the Tsangaya System
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#687586]">
+                    CQRN advances dignity, structured curricula, improved student welfare, and sustainable institutional support.
+                  </p>
+                </figcaption>
+              </figure>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -281,42 +334,11 @@ export function AboutPage() {
               </div>
             ))}
           </div>
-          {partners.length > 0 ? (
-            <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {partners.map((partner) => (
-                <article
-                  key={partner.id}
-                  className="rounded-xl border border-[#0756A5]/12 bg-white p-6"
-                >
-                  {partner.logoUrl ? (
-                    <img
-                      src={partner.logoUrl}
-                      alt={`${partner.name} logo`}
-                      referrerPolicy="no-referrer"
-                      className="mb-4 h-12 w-auto object-contain"
-                    />
-                  ) : null}
-                  <p className="text-xs text-[#687586]">{partner.category}</p>
-                  <h3 className="mt-1 font-display text-base font-bold text-[#07346B]">
-                    {partner.name}
-                  </h3>
-                  {partner.description ? (
-                    <p className="mt-2 text-sm text-[#687586]">{partner.description}</p>
-                  ) : null}
-                  {isValidExternalHref(partner.websiteUrl) ? (
-                    <a
-                      href={partner.websiteUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-3 inline-block text-xs font-semibold text-[#0756A5] hover:underline"
-                    >
-                      Visit website
-                    </a>
-                  ) : null}
-                </article>
-              ))}
-            </div>
-          ) : null}
+          <PartnerLogoMarquee
+            partners={partners}
+            heading="Verified Institutional Partners"
+            subtitle="Real partner logos moving right-to-left, published and managed exclusively by CQRN administrators."
+          />
         </div>
       </section>
     </div>

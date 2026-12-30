@@ -21,6 +21,7 @@ import { usePageMeta, useSite } from '../../context/SiteContext.tsx';
 import { apiRequest, formatDate } from '../../lib/api.ts';
 import type { DashboardStats } from '../../types/cqrn.ts';
 import { CqrnLogo } from '../../components/CqrnBrand.tsx';
+import { ThemeToggle } from '../../components/ThemeToggle.tsx';
 import { CandidatesModule } from '../../components/admin/CandidatesModule.tsx';
 import { BlogsModule } from '../../components/admin/BlogsModule.tsx';
 import { CommentsModule } from '../../components/admin/CommentsModule.tsx';
@@ -65,6 +66,8 @@ interface OverviewPayload {
     contactInfoConfigured: boolean;
     logoUploaded: boolean;
     heroMediaUploaded: boolean;
+    supabaseConfigured?: boolean;
+    supabaseConnected?: boolean;
   };
 }
 
@@ -227,6 +230,7 @@ export function AdminDashboardPage() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
+            <ThemeToggle />
             <Link
               to="/"
               className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#0756A5]/20 px-3 py-1.5 text-xs font-semibold text-[#07346B] hover:bg-[#EAF4FF]"
@@ -270,7 +274,7 @@ export function AdminDashboardPage() {
                     key={card.label}
                     type="button"
                     onClick={() => setActiveTab(card.tab)}
-                    className="rounded-xl border border-[#0756A5]/12 bg-white p-5 text-left transition-shadow hover:shadow-md"
+                    className="rounded-xl border border-[#0756A5]/12 bg-white p-5 text-left transition-all hover:border-[#0756A5]/40 hover:shadow-md"
                   >
                     <p className="text-xs font-medium text-[#687586]">{card.label}</p>
                     <p className="mt-2 font-display text-3xl font-bold text-[#07346B] tabular-nums">

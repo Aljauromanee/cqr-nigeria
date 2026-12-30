@@ -16,9 +16,10 @@ import {
   Users,
 } from 'lucide-react';
 import { usePageMeta, useSite } from '../context/SiteContext.tsx';
-import { formatDate, isValidExternalHref } from '../lib/api.ts';
+import { formatDate } from '../lib/api.ts';
 import { PARTNER_CATEGORIES } from '../types/cqrn.ts';
 import { SafeMediaFrame } from '../components/CqrnBrand.tsx';
+import { PartnerLogoMarquee } from '../components/PartnerLogoMarquee.tsx';
 
 function getServiceIcon(id: string) {
   if (id === 'agriculture') return Sprout;
@@ -58,9 +59,6 @@ export function HomePage() {
   const heroHeadline =
     settings?.heroHeadline ||
     'Preserving Qur’anic Values, Advancing Education, and Building a Sustainable Future.';
-  const heroSubheadline =
-    settings?.heroSubheadline ||
-    'Founded in August 2008 by Khalifa Sheikh Ishaq Rabiu to unite Qur’anic memorizers and organizations across Nigeria and strengthen the Tsangaya system through modern educational practices, welfare, and sustainable development.';
 
   const services = settings?.services ?? [
     {
@@ -95,46 +93,89 @@ export function HomePage() {
   return (
     <div>
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-[#07346B] text-white cqrn-lattice-dark">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 items-stretch gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-24">
-          <div className="flex flex-col justify-center lg:col-span-7">
-            <p className="text-xs font-semibold tracking-wider text-[#EAF4FF]/80">
-              Centre for Qur’anic Reciters, Nigeria · Established {settings?.foundedYear || 'August 2008'}
+      <section className="relative overflow-hidden border-b border-[#0756A5]/12 bg-white">
+        {/* Background media (defaults to uploaded diagonal Qur'an stand artwork) */}
+        {settings?.heroMediaType === 'video' && settings.heroMediaUrl ? (
+          <video
+            src={settings.heroMediaUrl}
+            autoPlay
+            muted
+            loop
+            playsInline
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center"
+          />
+        ) : (
+          <img
+            src={settings?.heroMediaUrl || '/assets/aistudio/image_201b4f83.png'}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center"
+          />
+        )}
+
+        {/* Soft centered readability scrim so dark navy text stays crisp over the diagonal Qur'an stand artwork */}
+        <div
+          aria-hidden="true"
+          className="cqrn-hero-scrim pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.92)_0%,rgba(255,255,255,0.80)_48%,rgba(255,255,255,0.34)_100%)]"
+        />
+
+        <div className="relative z-10 mx-auto flex min-h-[380px] max-w-7xl items-center justify-center px-4 py-11 text-center sm:min-h-[410px] sm:px-6 sm:py-12 lg:min-h-[440px] lg:px-8 lg:py-14">
+          <div className="mx-auto w-full max-w-7xl">
+            {/* 1. Arabic Hadith with full Tashkeel */}
+            <p
+              dir="rtl"
+              lang="ar"
+              className="cqrn-hadith-text mx-auto py-1 text-[clamp(1.65rem,3.6vw,3.1rem)] font-bold tracking-normal"
+            >
+              خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ
             </p>
-            <h1 className="mt-4 font-display text-[clamp(2rem,3.6vw,3.35rem)] font-bold leading-[1.12] tracking-tight text-white">
-              {heroHeadline}
+
+            {/* 2. English Translation */}
+            <p className="cqrn-hadith-translation mx-auto mt-1 max-w-3xl text-[clamp(0.95rem,1.45vw,1.2rem)] font-medium italic leading-relaxed">
+              &ldquo;The best among you are those who learn the Qur’an and teach it to others.&rdquo;
+            </p>
+
+            {/* Ornamental divider */}
+            <div className="mx-auto my-5 flex max-w-xs items-center justify-center gap-3" aria-hidden="true">
+              <span className="cqrn-hadith-rule h-px flex-1" />
+              <span className="h-1.5 w-1.5 rotate-45 bg-[#0756A5] opacity-80" />
+              <span className="cqrn-hadith-rule h-px flex-1" />
+            </div>
+
+            {/* 3. Two-Line Institutional Headline */}
+            <h1 className="font-display text-[clamp(1.35rem,3vw,2.65rem)] font-bold leading-[1.18] tracking-tight text-[#07346B]">
+              {heroHeadline ===
+              'Preserving Qur’anic Values, Advancing Education, and Building a Sustainable Future.' ? (
+                <>
+                  <span className="block sm:whitespace-nowrap">
+                    Preserving Qur’anic Values, Advancing Education,
+                  </span>
+                  <span className="block sm:whitespace-nowrap">
+                    and Building a Sustainable Future.
+                  </span>
+                </>
+              ) : (
+                heroHeadline
+              )}
             </h1>
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#EAF4FF]/85 sm:text-[17px]">
-              {heroSubheadline}
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-4">
+
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-4">
               <Link
                 to="/register"
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-semibold text-[#07346B] transition-colors hover:bg-[#EAF4FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg bg-[#0756A5] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#07346B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0756A5]"
               >
                 Register Now
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 to="/about"
-                className="inline-flex min-h-[46px] items-center justify-center rounded-lg border border-white/30 bg-white/5 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="inline-flex min-h-[46px] items-center justify-center rounded-lg border border-[#0756A5]/30 bg-white/90 px-6 py-3 text-sm font-semibold text-[#07346B] transition-colors hover:bg-[#EAF4FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0756A5]"
               >
                 Learn More
               </Link>
             </div>
-          </div>
-
-          <div className="flex items-stretch lg:col-span-5">
-            <SafeMediaFrame
-              src={settings?.heroMediaUrl}
-              type={settings?.heroMediaType || 'image'}
-              alt="Centre for Qur’anic Reciters, Nigeria official visual"
-              placeholderLabel="Official Institutional Media"
-              placeholderSublabel="Approved CQRN photographs or videos published from the Administrator Dashboard will appear here."
-              icon="book"
-              variant="dark"
-              className="w-full min-h-[280px] lg:min-h-[360px]"
-            />
           </div>
         </div>
       </section>
@@ -418,79 +459,47 @@ export function HomePage() {
             })}
           </div>
 
-          {partners.length > 0 ? (
-            <div className="mt-10">
-              <h3 className="font-display text-base font-bold text-[#07346B]">
-                Verified Institutional Partners
-              </h3>
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {partners.map((partner) => {
-                  const hasValidLink = isValidExternalHref(partner.websiteUrl);
-                  return (
-                    <div
-                      key={partner.id}
-                      className="flex flex-col justify-between rounded-xl border border-[#0756A5]/12 bg-white p-5"
-                    >
-                      <div>
-                        {partner.logoUrl ? (
-                          <img
-                            src={partner.logoUrl}
-                            alt={`${partner.name} logo`}
-                            referrerPolicy="no-referrer"
-                            className="mb-4 h-12 w-auto object-contain"
-                          />
-                        ) : null}
-                        <p className="text-xs text-[#687586]">{partner.category}</p>
-                        <p className="mt-1 font-display text-sm font-bold text-[#07346B]">
-                          {partner.name}
-                        </p>
-                        {partner.description ? (
-                          <p className="mt-1.5 text-xs leading-relaxed text-[#687586]">
-                            {partner.description}
-                          </p>
-                        ) : null}
-                      </div>
-                      {hasValidLink ? (
-                        <a
-                          href={partner.websiteUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-4 text-xs font-semibold text-[#0756A5] hover:underline"
-                        >
-                          Visit website
-                        </a>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
+          <PartnerLogoMarquee
+            partners={partners}
+            heading="Verified Institutional Partners"
+            subtitle="Real partner logos moving right-to-left, published and managed exclusively by CQRN administrators."
+          />
         </div>
       </section>
 
       {/* Call to Action */}
-      <section className="bg-[#EAF4FF] cqrn-lattice">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-          <div className="flex flex-col items-start justify-between gap-8 rounded-2xl border border-[#0756A5]/15 bg-white p-8 sm:p-12 lg:flex-row lg:items-center">
+      <section className="relative overflow-hidden bg-[#07346B] text-white">
+        <img
+          src="/assets/aistudio/image_d5ca0637.png"
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#07346B]/88 via-[#07346B]/76 to-[#07346B]/84"
+        />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
+          <div className="flex flex-col items-start justify-between gap-8 rounded-2xl border border-white/20 bg-[#07346B]/35 p-8 backdrop-blur-[2px] sm:p-12 lg:flex-row lg:items-center">
             <div className="max-w-2xl">
-              <h2 className="font-display text-2xl font-bold tracking-tight text-[#07346B] sm:text-3xl">
+              <h2 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
                 Be Part of Our Mission to Advance Qur’anic Education.
               </h2>
-              <p className="mt-3 text-base leading-relaxed text-[#687586]">
+              <p className="mt-3 text-base leading-relaxed text-[#EAF4FF]/90">
                 Submit your candidate registration online or reach out to the Centre for institutional inquiries, branch coordination, and collaboration.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <Link
                 to="/register"
-                className="inline-flex min-h-[46px] items-center justify-center rounded-lg bg-[#0756A5] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#07346B] whitespace-nowrap"
+                className="cqrn-white-cta inline-flex min-h-[46px] items-center justify-center rounded-lg bg-white px-6 py-3 text-sm font-semibold text-[#07346B] transition-colors hover:bg-[#EAF4FF] whitespace-nowrap"
               >
                 Register as a Candidate
               </Link>
               <Link
                 to="/contact"
-                className="inline-flex min-h-[46px] items-center justify-center rounded-lg border border-[#0756A5]/25 bg-white px-6 py-3 text-sm font-semibold text-[#07346B] transition-colors hover:bg-[#EAF4FF] whitespace-nowrap"
+                className="inline-flex min-h-[46px] items-center justify-center rounded-lg border border-white/40 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/20 whitespace-nowrap"
               >
                 Contact the Centre
               </Link>
