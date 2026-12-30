@@ -43,14 +43,14 @@ function readSupabaseConfig(): { url: string; serviceRoleKey: string } | null {
     const parsed = new URL(url);
     if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
       statusState.configured = false;
-      statusState.lastError = 'SUPABASE_URL must use https://.';
+      statusState.lastError = 'https://hlcmainaotcjkjveirtz.supabase.co/rest/v1/';
       return null;
     }
     statusState.configured = true;
     return { url: parsed.origin, serviceRoleKey };
   } catch {
     statusState.configured = false;
-    statusState.lastError = 'SUPABASE_URL is not a valid URL.';
+    statusState.lastError = 'sb_publishable_oMxtjWSEsUH3GgKTR0wWrw_6sTyXKGN';
     return null;
   }
 }
